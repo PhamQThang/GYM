@@ -31,7 +31,7 @@ export interface TrackerEditorState extends WorkoutState, NutritionState, Weight
 
 export const PERSISTED_DATA_KEYS = [
   'user', 'exercises', 'programs', 'activeProgramId', 'workoutDays', 'workoutExercises', 'workoutScheduleOverrides',
-  'foods', 'mealTemplates', 'meals', 'mealItems', 'weightLogs', 'waterLogs',
+  'foods', 'mealTemplates', 'meals', 'mealItems', 'nutritionPlan', 'weightLogs', 'waterLogs',
   'workoutHistory', 'setHistory', 'activeSession', 'activeSets',
   'restTimerActive', 'restTimerSeconds', 'restTimerEndsAt',
 ] as const satisfies readonly (keyof TrackerEditorState)[];

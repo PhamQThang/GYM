@@ -11,6 +11,8 @@ supabase/.temp/
 .vercel
 *_output.txt
 /scripts-tmp/
+/playwright-report/
+/test-results/
 
 # Database exports may contain private records and credentials.
 *.backup

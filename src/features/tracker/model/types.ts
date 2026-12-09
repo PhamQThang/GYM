@@ -1,7 +1,9 @@
 export type GoalType = 'Lean Bulk' | 'Cut' | 'Maintenance';
 export type WorkoutStatus = 'IN_PROGRESS' | 'REVIEWING' | 'COMPLETED';
 export type SetStatus = 'PLANNED' | 'COMPLETED' | 'SKIPPED';
-export type MealStatus = 'PLANNED' | 'CONSUMED' | 'MISSED';
+import type { FoodBasis, MacroKey } from '../../nutrition/model/meal-planning';
+
+export type MealStatus = 'PLANNED' | 'CONSUMED' | 'MISSED' | 'SKIPPED' | 'MISSING';
 
 export type TabId =
   | 'overview'
@@ -182,6 +184,13 @@ export interface MealItem {
   carbs: number;
   fat: number;
   logged_at?: string;
+  grams?: number;
+  basis?: FoodBasis;
+  unknown_macros?: MacroKey[];
+  estimated?: boolean;
+  portion_id?: string;
+  allocation_meal_id?: string;
+  confirmation_id?: string;
 }
 
 export interface WeightLog {

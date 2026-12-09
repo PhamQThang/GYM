@@ -59,3 +59,11 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/006_personal_tracker_state.sql -f tests/database/006_personal_tracker_state.sql
           psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/007_personal_tracker_demo.sql -f tests/database/007_personal_tracker_demo.sql
+      - name: Verify food catalog access and data constraints
+        run: psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/008_food_catalog.sql -f tests/database/008_food_catalog.sql
+      - name: Verify the Vietnamese food catalog
+        run: psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/009_food_catalog_vietnam_only.sql -f tests/database/009_food_catalog_vietnam_only.sql
+      - name: Verify the food macro catalog
+        run: psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/010_food_catalog_macros.sql -f tests/database/010_food_catalog_macros.sql
+      - name: Verify tracker backup upgrade for meal prep
+        run: psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/011_personal_tracker_backup_v2.sql -f tests/database/011_personal_tracker_backup_v2.sql

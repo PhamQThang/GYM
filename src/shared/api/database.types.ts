@@ -9,6 +9,30 @@
 export type Database = {
   public: {
     Tables: {
+      food_catalog: {
+        Row: {
+          id: string;
+          name: string;
+          name_vi: string | null;
+          name_en: string;
+          source: string;
+          source_food_id: string;
+          serving_size: string;
+          calories_per_serving: number;
+          protein_per_serving: number;
+          carbs_per_serving: number;
+          fat_per_serving: number;
+          nutrients: Json;
+          food_type: string;
+          category: string | null;
+          carbohydrate_definition: string;
+          source_url: string;
+          license: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       body_metrics: {
         Row: {
           arm_cm: number | null;

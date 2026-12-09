@@ -5,6 +5,7 @@
  */
 
 import { WorkoutSession, WorkoutSet, WorkoutExercise, Exercise, WeightLog, MealItem, User } from './types';
+import { loggedMacros, type MacroKey } from '../../nutrition/model/macro-values';
 
 export function getTrackerDisplayUser(user: User) {
   return {
@@ -522,6 +523,7 @@ export interface DailyNutrition {
   fat: number;
   calories: number;
   active: boolean; // True for today
+  unknown?: MacroKey[];
 }
 
 /**
@@ -551,33 +553,23 @@ export function calculateNutritionHistory(mealItems: MealItem[]): DailyNutrition
   }
 
 
-  // Aggregate items
+  const byDay = new Map<string, MealItem[]>();
   for (const item of mealItems) {
-    // Legacy fallback: exclude items from before tracking
     if (!item.logged_at) continue;
-
-    const itemDate = new Date(item.logged_at);
-    const itemDateKey = toLocalDateKey(itemDate);
-
-    // Find the matching day bin
-    const targetBin = history.find(h => h.dateKey === itemDateKey);
-
-    if (targetBin) {
-      targetBin.pro += item.protein;
-      targetBin.carb += item.carbs;
-      targetBin.fat += item.fat;
-      targetBin.calories += item.calories;
-    }
+    const key = toLocalDateKey(item.logged_at);
+    const bucket = byDay.get(key);
+    if (bucket) bucket.push(item);
+    else byDay.set(key, [item]);
   }
 
-  // Ensure exact rounding for chart display
-  return history.map(h => ({
-    ...h,
-    pro: Math.round(h.pro),
-    carb: Math.round(h.carb),
-    fat: Math.round(h.fat),
-    calories: Math.round(h.calories)
-  }));
+  return history.map(day => {
+    const { totals, unknown } = loggedMacros(byDay.get(day.dateKey) ?? []);
+    return {
+      ...day, pro: Math.round(totals.protein), carb: Math.round(totals.carbs),
+      fat: Math.round(totals.fat), calories: Math.round(totals.calories),
+      ...(unknown.size > 0 && { unknown: [...unknown] }),
+    };
+  });
 }
 
 /**

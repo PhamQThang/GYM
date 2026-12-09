@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "db:types": "node scripts/gen-db-types.mjs",
     "test": "vitest run --dir tests/unit",
+    "test:e2e": "playwright test",
     "test:watch": "vitest --dir tests/unit"
   },
   "dependencies": {
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "^4.1.14",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",

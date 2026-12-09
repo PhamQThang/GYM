@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useTrackerStore } from '../../tracker/model/tracker-store';
-import { calculateCalorieAdherence, calculateNutritionHistory, calculatePersonalRecords, getTrackerDisplayUser } from '../../tracker/model/analytics';
+import { calculatePersonalRecords, getTrackerDisplayUser, toLocalDateKey } from '../../tracker/model/analytics';
+import { summarizeNutritionDay, targetsFromUser } from '../../nutrition/model/meal-planning';
 import { initGlobalAudio } from '../../workout/model/notifications';
 import { getActiveWorkoutProgram, getSuggestedWorkoutDays } from '../../workout/model/workout-plans';
 import { ROUTES } from '../../../shared/routing/navigation';
@@ -11,6 +12,8 @@ export default function TrackerOverview() {
   const user = useTrackerStore((s) => s.user);
   const mealItems = useTrackerStore((s) => s.mealItems);
   const meals = useTrackerStore((s) => s.meals);
+  const mealTemplates = useTrackerStore(s => s.mealTemplates);
+  const nutritionPlan = useTrackerStore(s => s.nutritionPlan);
   const weightLogs = useTrackerStore((s) => s.weightLogs);
   const workoutDays = useTrackerStore((s) => s.workoutDays);
   const workoutExercises = useTrackerStore((s) => s.workoutExercises);
@@ -24,9 +27,19 @@ export default function TrackerOverview() {
   const startWorkout = useTrackerStore((s) => s.startWorkout);
   const logWeight = useTrackerStore((s) => s.logWeight);
 
-  const nutritionHistory = calculateNutritionHistory(mealItems);
-  const todayMacros = nutritionHistory[nutritionHistory.length - 1] ?? { pro: 0, carb: 0, fat: 0, calories: 0, day: '', dateKey: '', active: false };
-  const adherence = calculateCalorieAdherence(mealItems, user);
+  const today = toLocalDateKey(new Date());
+  const nutrition = summarizeNutritionDay({ mealTemplates, meals, mealItems, nutritionPlan }, today, targetsFromUser(user));
+  const todayMacros = {
+    pro: nutrition.unknown.has('protein') ? null : Math.round(nutrition.actual.protein),
+    carb: nutrition.unknown.has('carbs') ? null : Math.round(nutrition.actual.carbs),
+    fat: nutrition.unknown.has('fat') ? null : Math.round(nutrition.actual.fat),
+  };
+  const actual = nutrition.unknown.has('calories') ? null : Math.round(nutrition.actual.calories);
+  const adherence = {
+    actual,
+    percentage: actual !== null && nutrition.target.calories ? Math.min(100, Math.round(actual / nutrition.target.calories * 100)) : null,
+    remaining: nutrition.remaining.calories === null ? null : Math.round(nutrition.remaining.calories),
+  };
 
   // ── Today's Workout ──────────────────────────────
   const program = getActiveWorkoutProgram(programs, activeProgramId);
@@ -50,14 +63,15 @@ export default function TrackerOverview() {
   const prMap = new Map(prs.map(pr => [pr.exerciseId, pr]));
 
   // ── Meal distribution (consumed only) ────────────
-  const mealCalories = meals.map(meal => {
+  const todaysMeals = meals.filter(meal => meal.date === today);
+  const mealCalories = todaysMeals.map(meal => {
     const loggedCals = mealItems
-      .filter(mi => mi.meal_id === meal.id && Boolean(mi.logged_at))
+      .filter(mi => mi.meal_id === meal.id && mi.logged_at && toLocalDateKey(mi.logged_at) === today)
       .reduce((a, i) => a + i.calories, 0);
     return { meal, loggedCals };
   });
-  const consumedMealCount = meals.filter(
-    m => mealItems.some(mi => mi.meal_id === m.id && Boolean(mi.logged_at))
+  const consumedMealCount = todaysMeals.filter(
+    m => mealItems.some(mi => mi.meal_id === m.id && mi.logged_at && toLocalDateKey(mi.logged_at) === today)
   ).length;
 
   // ── Hero: Start Workout ──────────────────────────
@@ -77,7 +91,8 @@ export default function TrackerOverview() {
   };
 
   return <Overview
-    user={getTrackerDisplayUser(user)}
+    user={{ ...getTrackerDisplayUser(user), target_calories: nutrition.target.calories, target_protein: nutrition.target.protein,
+      target_carbs: nutrition.target.carbs, target_fat: nutrition.target.fat }}
     programPhase={program?.phase ?? null}
     weightLogs={weightLogs}
     startWeight={weightLogs[0]?.weight ?? null}
@@ -86,7 +101,7 @@ export default function TrackerOverview() {
     todayExerciseDefs={todayExerciseDefs}
     prMap={prMap}
     todayMacros={todayMacros}
-    adherence={adherence.target > 0 ? adherence : { actual: adherence.actual, percentage: null, remaining: null }}
+    adherence={adherence}
     mealCalories={mealCalories}
     consumedMealCount={consumedMealCount}
     onLogWeight={logWeight}

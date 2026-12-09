@@ -44,6 +44,11 @@ export default function Progress({
 
   // ── 7-Day Nutrition History ──
   const nutritionHistory = calculateNutritionHistory(mealItems);
+  const nutritionChart = nutritionHistory.map(day => ({
+    ...day, pro: day.unknown?.includes('protein') ? null : day.pro,
+    carb: day.unknown?.includes('carbs') ? null : day.carb,
+    fat: day.unknown?.includes('fat') ? null : day.fat,
+  }));
 
   const lastWeeklyVolume = weeklyVolumes.length > 0 ? weeklyVolumes[weeklyVolumes.length - 1] : null;
 
@@ -212,9 +217,10 @@ export default function Progress({
             </div>
           </div>
 
+          {nutritionHistory.some(day => day.unknown?.length) && <p className="mb-2 text-xs text-[var(--color-text-muted)]">Một số ngày còn thiếu chỉ số dinh dưỡng.</p>}
           <div className="flex-1 min-h-[180px] w-full bg-[var(--color-app-bg)] rounded-xl border border-[var(--color-border)] p-4">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={nutritionHistory} barSize={40}>
+              <BarChart data={nutritionChart} barSize={40}>
                 <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'var(--color-text-muted)' }} dy={5} />
                 <Tooltip cursor={{ fill: 'var(--color-card-bg)' }} contentStyle={{ backgroundColor: 'var(--color-panel-bg)', borderColor: 'var(--color-border)' }} />
                 <Bar dataKey="pro" stackId="a" fill="var(--color-primary)" />

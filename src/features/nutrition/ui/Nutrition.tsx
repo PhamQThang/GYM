@@ -1,347 +1,190 @@
-import type { ReactNode } from 'react';
-import { Plus, ChevronLeft, ChevronRight, Flame, Target, Zap, Droplets, Check, Trash2, Sun, Moon , Calendar as CalendarIcon, Utensils as UtensilsIcon } from 'lucide-react';
-import { Card, CardHeader, CardTitle } from '../../../shared/ui/Card';
-import type { Food, Meal, MealItem } from '../../tracker/model/types';
-import { toLocalDateKey, formatVietnamShortDate } from '../../tracker/model/analytics';
+import { useEffect, useRef, useState } from 'react';
+import { CalendarDays, Droplets } from 'lucide-react';
+import { formatVietnamShortDate, toLocalDateKey } from '../../tracker/model/analytics';
+import { freePortionUnits, macroKeys, summarizeNutritionDay, targetsFromUser, type FoodBasis, type MealAction, type MealPrep, type NutritionData } from '../model/meal-planning';
+import { createPersonalMealPrep } from '../model/meal-prep';
+import type { Meal, MealItem, User } from '../../tracker/model/types';
+import MealCard from './MealCard';
+import MealEditor, { type EditMeal } from './MealEditor';
+import MealTemplateEditor from './MealTemplateEditor';
+import { buttonStyle, inputStyle, muted, numberLabel, primaryButton } from './nutrition-ui';
 
-type NutritionProps = {
+type Props = {
   selectedDate: string;
   setSelectedDate: (date: string) => void;
-  user: { target_calories: number | null; target_protein: number | null; target_carbs: number | null; target_fat: number | null };
-  meals: Meal[];
-  mealItems: MealItem[];
-  foods?: Food[];
-  dailyWater: number | null;
-  waterTarget?: number;
-  status?: ReactNode;
-  addWater?: (ml: number, date: string) => void;
-  logMealItem?: (mealId: string, food: Food, date: string) => void;
-  completeMeal?: (mealId: string) => void;
-  removeMealItem?: (itemId: string) => void;
+  user: User;
+  data: NutritionData;
+  catalog: FoodBasis[];
+  catalogError: boolean;
+  retryCatalog: () => void;
+  water: number;
+  addWater: (ml: number) => void;
+  apply: (action: MealAction, destinationDate?: string) => void;
+  saveSetup: (setup: MealPrep, date?: string) => void;
+  createDay: () => void;
+  addLogSlots: () => void;
+  confirmMeal: (id: string) => void;
 };
+const macroNames = { calories: 'Kcal', protein: 'Protein', carbs: 'Carb', fat: 'Fat' };
+const macroUnits = { calories: 'kcal', protein: 'g', carbs: 'g', fat: 'g' };
 
 export default function Nutrition({
-  selectedDate, setSelectedDate, user, meals: todayMeals, mealItems, foods = [], dailyWater, waterTarget, status,
-  addWater, logMealItem, completeMeal, removeMealItem,
-}: NutritionProps) {
-  const todayKey = toLocalDateKey(new Date());
-  const todayMealIds = new Set(todayMeals.map(m => m.id));
-  const todayItems = mealItems.filter(mi => todayMealIds.has(mi.meal_id) && Boolean(mi.logged_at));
+  selectedDate, setSelectedDate, user, data, catalog, catalogError, retryCatalog, water, addWater,
+  apply, saveSetup, createDay, addLogSlots, confirmMeal,
+}: Props) {
+  const [editor, setEditor] = useState<EditMeal | null>(null);
+  const [editTemplate, setEditTemplate] = useState(false);
+  const [error, setError] = useState('');
+  const editing = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (editor || editTemplate) {
+      editing.current?.scrollIntoView({ block: 'start' });
+      editing.current?.focus({ preventScroll: true });
+    }
+  }, [editor, editTemplate]);
+  const today = toLocalDateKey(new Date());
+  const past = selectedDate < today;
+  const canLog = selectedDate <= today;
+  const isPrepared = Object.hasOwn(data.nutritionPlan.days, selectedDate);
+  const summary = summarizeNutritionDay(data, selectedDate, targetsFromUser(user));
+  const meals = data.meals.filter(row => row.date === selectedDate &&
+    (!isPrepared || row.id.startsWith('prep-template-') || data.mealItems.some(item => item.meal_id === row.id)))
+    .sort((a, b) => a.scheduled_time.localeCompare(b.scheduled_time));
+  const next = !past ? meals.find(meal => data.nutritionPlan.portions.some(portion =>
+    portion.allocations.some(row => row.mealId === meal.id))) : undefined;
+  const displayMeals = next ? [next, ...meals.filter(meal => meal.id !== next.id)] : meals;
+  const foods = [...new Map([...catalog, ...data.nutritionPlan.portions.map(p => p.food)].map(food => [food.id, food])).values()];
+  const free = data.nutritionPlan.portions.flatMap(portion => {
+    const units = freePortionUnits(portion, data.mealItems);
+    return units > 0 ? [{ portion, units }] : [];
+  });
 
-  const mCals = todayItems.reduce((acc, mi) => acc + mi.calories, 0);
-  const mPro = todayItems.reduce((acc, mi) => acc + mi.protein, 0);
-  const mCarb = todayItems.reduce((acc, mi) => acc + mi.carbs, 0);
-  const mFat = todayItems.reduce((acc, mi) => acc + mi.fat, 0);
-
-  const todayMacros = { pro: mPro, carb: mCarb, fat: mFat };
-  const getTarget = user.target_calories;
-
-  const adherence = {
-    actual: mCals,
-    target: getTarget,
-    percentage: getTarget !== null && getTarget > 0 ? Math.min(100, Math.round((mCals / getTarget) * 100)) : 0,
-    remaining: getTarget !== null ? Math.max(0, getTarget - mCals) : null
+  function run(action: () => void) {
+    try {
+      setError('');
+      action();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Chưa lưu được thay đổi.');
+    }
+  }
+  function changeDate(date: string) {
+    if (!date) return;
+    setEditor(null);
+    setEditTemplate(false);
+    setError('');
+    setSelectedDate(date);
+  }
+  function closeMeal(meal: Meal, status: 'SKIPPED' | 'MISSING') {
+    run(() => apply({ type: 'close', mealId: meal.id, status }));
+  }
+  function removeItem(item: MealItem) {
+    run(() => apply({ type: 'remove', itemId: item.id }));
+  }
+  const editProps = editor && {
+    editor, data, foods,
+    onCancel: () => setEditor(null),
+    onApply: (action: MealAction, date?: string) => { apply(action, date); setEditor(null); },
   };
 
-  const percentHydration = waterTarget && dailyWater !== null ? Math.min(100, Math.round((dailyWater / waterTarget) * 100)) : null;
-  const remainingWater = waterTarget && dailyWater !== null ? Math.max(0, waterTarget - dailyWater) : null;
-
-  const activeMealId = todayMeals.find(m => m.status === 'PLANNED')?.id || todayMeals[todayMeals.length - 1]?.id;
-
-  const handlePrevDay = () => {
-    const d = new Date(selectedDate);
-    d.setUTCDate(d.getUTCDate() - 1);
-    setSelectedDate(toLocalDateKey(d));
-  };
-
-  const handleNextDay = () => {
-    if (selectedDate >= todayKey) return;
-    const d = new Date(selectedDate);
-    d.setUTCDate(d.getUTCDate() + 1);
-    setSelectedDate(toLocalDateKey(d));
-  };
-
-  const displayDate = selectedDate === todayKey ? 'Hôm Nay' : formatVietnamShortDate(selectedDate);
-
-  const getMealIcon = (name: string) => {
-    if (name.toLowerCase().includes('tối')) return Moon;
-    if (name.toLowerCase().includes('trước')) return Zap;
-    return Sun;
-  };
-
-  return (
-    <div className="space-y-6 pb-20 animate-in fade-in duration-500">
-      {/* Header Panel */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--color-primary)] mb-2">
-            HỆ THỐNG SINH TRẮC TỪ XA <span className="text-[var(--color-text-muted)]">• Giai Đoạn Tăng Cơ Nạc</span>
-          </div>
-          <h2 className="text-3xl font-bold">Quản Lý Dinh Dưỡng & Macro Trong Ngày</h2>
-        </div>
-
-        <div className="flex items-center gap-4">
-           <div className="flex items-center bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-xl p-1">
-             <button aria-label="Ngày trước" onClick={handlePrevDay} className="p-2 hover:bg-[var(--color-card-bg)] rounded-lg transition-colors"><ChevronLeft className="w-4 h-4" /></button>
-             <div className="px-4 text-sm font-semibold flex items-center gap-2 min-w-[120px] justify-center">
-               <CalendarIcon className="w-4 h-4 text-[var(--color-primary)]" /> {displayDate}
-             </div>
-             <button aria-label="Ngày sau" onClick={handleNextDay} disabled={selectedDate >= todayKey} className={`p-2 rounded-lg transition-colors ${selectedDate >= todayKey ? 'opacity-30 cursor-not-allowed' : 'hover:bg-[var(--color-card-bg)]'}`}><ChevronRight className="w-4 h-4" /></button>
-           </div>
-        </div>
-      </div>
-
-      {status ?? <>
-      {/* Top Metrics Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-         <Card className="flex flex-col justify-center">
-            <div className="flex items-center justify-between mb-4">
-               <CardTitle>CHỈ SỐ TIÊU THỤ</CardTitle>
-               <Flame className="w-4 h-4 text-[var(--color-primary)]" />
-            </div>
-            <div className="flex items-baseline gap-1 mb-2">
-              <span className="text-3xl font-bold text-[var(--color-primary)]">{adherence.actual.toLocaleString()}</span>
-              <span className="text-sm text-[var(--color-text-muted)] font-medium uppercase tracking-wider">KCAL</span>
-            </div>
-            <div className="h-1.5 w-full bg-[var(--color-card-bg)] rounded-full overflow-hidden">
-               <div className="h-full bg-[var(--color-primary)] rounded-full" style={{ width: `${adherence.percentage}%` }}></div>
-            </div>
-         </Card>
-         <Card className="flex flex-col justify-center">
-            <div className="flex items-center justify-between mb-4">
-               <CardTitle>MỤC TIÊU CƠ SỞ</CardTitle>
-               <Target className="w-4 h-4 text-blue-400" />
-            </div>
-            <div className="flex items-baseline gap-1 mb-2">
-              <span className="text-3xl font-bold">{user.target_calories?.toLocaleString() ?? '—'}</span>
-              <span className="text-sm text-[var(--color-text-muted)] font-medium uppercase tracking-wider">KCAL</span>
-            </div>
-            <div className="h-1.5 w-full bg-[var(--color-card-bg)] rounded-full overflow-hidden">
-               <div className="h-full bg-blue-400 rounded-full" style={{ width: '100%' }}></div>
-            </div>
-         </Card>
-         <Card className="flex flex-col justify-center">
-            <div className="flex items-center justify-between mb-4">
-               <CardTitle>THÂM HỤT CÒN LẠI</CardTitle>
-               <Zap className="w-4 h-4 text-orange-400" />
-            </div>
-            <div className="flex items-baseline gap-1 mb-2">
-              <span className="text-3xl font-bold text-orange-400">{adherence.remaining?.toLocaleString() ?? '—'}</span>
-              <span className="text-sm text-[var(--color-text-muted)] font-medium uppercase tracking-wider">KCAL</span>
-            </div>
-         </Card>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Col: Adherence Status */}
-        <Card className="lg:col-span-2">
-           <CardHeader>
-             <div>
-                <CardTitle>PHÂN BỔ NHIÊN LIỆU TRAO ĐỔI CHẤT</CardTitle>
-                <h4 className="text-lg font-semibold mt-1">Tình Trạng Tuân Thủ Mục Tiêu</h4>
-             </div>
-             <div className="flex items-center gap-1.5 bg-[var(--color-card-bg)] px-2 py-1 border border-[var(--color-border)] rounded text-[10px] text-[var(--color-primary)] font-semibold tracking-wider">
-                <span className="w-1.5 h-1.5 bg-[var(--color-primary)] rounded-full"></span> Tỷ Lệ Động
-             </div>
-           </CardHeader>
-           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mt-6">
-              {[
-                { label: 'ĐẠM', sub: 'TỔNG HỢP CƠ NẠC', percent: user.target_protein !== null && user.target_protein > 0 ? Math.round((todayMacros.pro / user.target_protein)*100) : null, curr: todayMacros.pro, tgt: user.target_protein, color: 'var(--color-primary)' },
-                { label: 'TINH BỘT', sub: 'NĂNG LƯỢNG TẬP LUYỆN', percent: user.target_carbs !== null && user.target_carbs > 0 ? Math.round((todayMacros.carb / user.target_carbs)*100) : null, curr: todayMacros.carb, tgt: user.target_carbs, color: '#60a5fa' },
-                { label: 'CHẤT BÉO TỐT', sub: 'CÂN BẰNG NỘI TIẾT TỐ', percent: user.target_fat !== null && user.target_fat > 0 ? Math.round((todayMacros.fat / user.target_fat)*100) : null, curr: todayMacros.fat, tgt: user.target_fat, color: '#fb923c' },
-              ].map(macro => (
-                <div key={macro.label} className="bg-[var(--color-app-bg)] border border-[var(--color-border)] rounded-2xl p-6 flex flex-col items-center justify-center text-center">
-                     <div 
-                       role={macro.percent === null ? undefined : 'progressbar'}
-                       aria-label={`Tiến độ ${macro.label}`} 
-                       aria-valuemin={0} 
-                       aria-valuemax={100} 
-                       aria-valuenow={macro.percent === null ? undefined : Math.min(100, macro.percent)}
-                       className="relative w-28 h-28 flex items-center justify-center mb-6"
-                     >
-                        <svg aria-hidden="true" className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                           <circle cx="50" cy="50" r="42" fill="transparent" stroke="var(--color-card-bg)" strokeWidth="10" />
-                           <circle cx="50" cy="50" r="42" fill="transparent" stroke={macro.color} strokeWidth="10" strokeLinecap="round" strokeDasharray="263.89" strokeDashoffset={Math.max(0, 263.89 * (1 - Math.min(100, macro.percent ?? 0) / 100))} className="transition-all duration-1000 ease-out" />
-                        </svg>
-                       <div className="absolute inset-0 flex flex-col items-center justify-center">
-                         <span className="text-2xl font-bold">{macro.percent === null ? '—' : `${macro.percent}%`}</span>
-                         <span className="text-[10px] font-semibold text-[var(--color-text-muted)] mt-1">{macro.curr}g / {macro.tgt ?? '—'}g</span>
-                       </div>
-                   </div>
-                   <h5 className="font-bold tracking-widest">{macro.label}</h5>
-                   <p className="text-[10px] text-[var(--color-text-muted)] mt-1" style={{ color: macro.color }}>{macro.sub}</p>
-                </div>
-              ))}
-           </div>
-        </Card>
-
-        {/* Right Col: Hydration */}
-        <Card>
-           <CardHeader className="mb-4">
-             <div className="flex items-center gap-3">
-               <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
-                 <Droplets className="w-5 h-5 text-blue-400" />
-               </div>
-               <div>
-                   <h4 className="text-lg font-semibold leading-tight">{waterTarget ? 'Mục Tiêu Uống Nước' : 'Nước Đã Uống'}</h4>
-                   {waterTarget && <p className="text-[10px] text-[var(--color-text-muted)]">{(waterTarget / 1000).toFixed(1)} lít mỗi ngày</p>}
-               </div>
-             </div>
-             {percentHydration !== null && <div className="text-right">
-                <div className="text-xs text-blue-400 font-bold">{percentHydration}%</div>
-                <div className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest">ĐÃ ĐẠT</div>
-              </div>}
-            </CardHeader>
-
-           <div className="flex items-center gap-6 mt-8">
-              <div className="flex-1">
-                 <div className="flex items-baseline gap-1">
-                   <span className="text-4xl font-bold text-blue-400">{dailyWater === null ? '—' : (dailyWater / 1000).toFixed(1)}</span>
-                   <span className="text-sm font-semibold text-[var(--color-text-muted)]">{waterTarget ? `/ ${(waterTarget / 1000).toFixed(1)} L` : 'L'}</span>
-                 </div>
-                  {remainingWater !== null && <p className="text-xs text-[var(--color-text-muted)] mt-1">Còn lại: {remainingWater} ml</p>}
-
-                 {addWater && <div className="mt-6 space-y-2">
-                   <div className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">GHI NHANH THỂ TÍCH NƯỚC</div>
-                   <div className="flex gap-2">
-                      <button onClick={() => addWater(250, selectedDate)} className="flex-1 bg-[var(--color-app-bg)] border border-[var(--color-border)] hover:bg-[var(--color-card-hover)] py-2 rounded-lg text-xs font-semibold text-blue-400 transition-colors">+ 250 ml</button>
-                      <button onClick={() => addWater(500, selectedDate)} className="flex-1 bg-[var(--color-app-bg)] border border-[var(--color-border)] hover:bg-[var(--color-card-hover)] py-2 rounded-lg text-xs font-semibold text-blue-400 transition-colors">+ 500 ml</button>
-                   </div>
-                 </div>}
-              </div>
-
-              {percentHydration !== null && <div className="w-16 h-40 bg-[var(--color-app-bg)] border border-[var(--color-border)] rounded-full overflow-hidden relative p-1 shrink-0">
-                 <div className="absolute bottom-1 left-1 right-1 bg-blue-500/20 rounded-full flex flex-col justify-end overflow-hidden" style={{ height: 'calc(100% - 8px)' }}>
-                    <div className="w-full bg-blue-400 rounded-full transition-all duration-1000 ease-out" style={{ height: `${percentHydration}%` }}></div>
-                 </div>
-              </div>}
-           </div>
-        </Card>
-      </div>
-
-      {/* Fuel Pills */}
-      {logMealItem && <div>
-         <div className="flex items-center justify-between mb-3 text-xs">
-            <div className="flex items-center gap-2 text-[var(--color-primary)] font-semibold uppercase tracking-widest">
-               <Zap className="w-4 h-4 fill-current" /> VIÊN NĂNG LƯỢNG PHÌ ĐẠI CƠ TỨC THÌ
-            </div>
-            <div className="text-[var(--color-text-muted)]">Nhấp vào viên năng lượng để lưu vào bữa ăn gần nhất</div>
-         </div>
-         <div className="flex gap-3 overflow-x-auto hide-scrollbar pb-2">
-            {foods.map(food => (
-              <button key={food.id} aria-label="Thêm món ăn" onClick={() => activeMealId && logMealItem(activeMealId, food, selectedDate)} className="shrink-0 flex items-center gap-2 bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-full pl-2 pr-4 py-1.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)]/5 transition-colors group">
-                 <div className="w-6 h-6 rounded-full bg-[var(--color-app-bg)] flex items-center justify-center group-hover:bg-[var(--color-primary)] group-hover:text-black transition-colors">
-                   <Plus className="w-3 h-3" />
-                 </div>
-                 <span className="text-sm font-semibold">{food.name}</span>
-                 <span className="text-[10px] text-[var(--color-primary)] font-semibold bg-[var(--color-app-bg)] px-2 py-0.5 rounded-full ml-1">{food.protein_per_serving}g P / {food.calories_per_serving} kcal</span>
-              </button>
-            ))}
-         </div>
-      </div>}
-
-      {/* Intake Chronology */}
+  return <div className="mx-auto grid w-full max-w-5xl gap-4 p-3 pb-24 sm:p-6 sm:pb-8">
+    <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
-         <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2 text-xl font-bold">
-               <UtensilsIcon className="w-5 h-5 text-[var(--color-primary)]" />
-               Lịch Trình Nạp Dinh Dưỡng
-            </div>
-            <div className="text-xs text-[var(--color-text-muted)]">{todayMeals.length} Khung Giờ Ăn</div>
-         </div>
-
-         <div className="space-y-4">
-            {todayMeals.length === 0 && <Card className="text-[var(--color-text-muted)]">Chưa ghi nhận bữa ăn cho ngày này.</Card>}
-            {todayMeals.map((meal, index) => {
-              const items = mealItems.filter(mi => mi.meal_id === meal.id);
-              // Only logged (consumed) items contribute to the meal totals
-              const loggedItems = items.filter(mi => Boolean(mi.logged_at));
-              const mCals = loggedItems.reduce((a, i) => a + i.calories, 0);
-              const mPro = loggedItems.reduce((a, i) => a + i.protein, 0);
-              const mCarb = loggedItems.reduce((a, i) => a + i.carbs, 0);
-              const mFat = loggedItems.reduce((a, i) => a + i.fat, 0);
-              const Icon = getMealIcon(meal.name);
-              const isActive = meal.id === activeMealId;
-
-              return (
-                <div key={meal.id} className={`bg-[var(--color-panel-bg)] rounded-xl border ${isActive ? 'border-[var(--color-primary)]/50 ring-1 ring-[var(--color-primary)]/20' : 'border-[var(--color-border)]'} overflow-hidden transition-all duration-300`}>
-                   {/* Meal Header */}
-                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 lg:p-6 bg-[var(--color-card-bg)] border-b border-[var(--color-border)]">
-                      <div className="flex items-center gap-4">
-                         <div className="w-12 h-12 rounded-xl bg-[var(--color-app-bg)] border border-[var(--color-border)] flex items-center justify-center shrink-0">
-                           <Icon className="w-5 h-5 text-[var(--color-text-muted)]" />
-                         </div>
-                         <div>
-                            <div className="flex items-center gap-2">
-                               <span className="font-bold text-lg">{(index + 1).toString().padStart(2, '0')}. {meal.name}</span>
-                               <span className={`text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wider ${meal.status.includes('COMPLETED') || meal.status.includes('CONSUMED') ? 'bg-[var(--color-primary)] text-black' : 'bg-[var(--color-app-bg)] text-[var(--color-text-muted)] border border-[var(--color-border)]'}`}>
-                                 {meal.status}
-                               </span>
-                            </div>
-                            <p className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest mt-1">{meal.scheduled_time}</p>
-                         </div>
-                      </div>
-
-                      <div className="flex items-center gap-4 md:gap-8 text-sm font-semibold">
-                         <>
-                           <div><span className="text-white">{mCals}</span> <span className="text-[var(--color-text-muted)] text-[10px]">kcal</span></div>
-                           <div>•</div>
-                           <div><span className="text-[var(--color-primary)]">{mPro}g</span> <span className="text-[var(--color-text-muted)] text-[10px]">P</span></div>
-                           <div>•</div>
-                           <div><span className="text-blue-400">{mCarb}g</span> <span className="text-[var(--color-text-muted)] text-[10px]">C</span></div>
-                           <div>•</div>
-                           <div><span className="text-orange-400">{mFat}g</span> <span className="text-[var(--color-text-muted)] text-[10px]">F</span></div>
-                         </>
-
-                         {meal.status === 'PLANNED' && completeMeal && (
-                           <button onClick={() => completeMeal(meal.id)} className="flex items-center gap-1.5 text-xs bg-[var(--color-primary)]/10 text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-black py-1.5 px-3 rounded-lg transition-colors border border-[var(--color-primary)]/30 border-dashed">
-                             <Check className="w-4 h-4" /> Ăn Xong
-                           </button>
-                         )}
-                      </div>
-                   </div>
-
-                   {/* Meal Items Table */}
-                   {items.length > 0 && (
-                     <div className="w-full overflow-x-auto">
-                        <table className="w-full text-left border-collapse min-w-[700px]">
-                          <thead>
-                            <tr className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest border-b border-[var(--color-border)]">
-                              <th className="py-3 px-6 font-semibold w-1/2">MÓN ĂN</th>
-                              <th className="py-3 px-6 font-semibold text-center">CALO</th>
-                              <th className="py-3 px-6 font-semibold text-center text-[var(--color-primary)]">ĐẠM</th>
-                              <th className="py-3 px-6 font-semibold text-center text-blue-400">TINH BỘT</th>
-                              <th className="py-3 px-6 font-semibold text-center text-orange-400">BÉO</th>
-                              <th className="py-3 px-6 font-semibold text-right">THAO TÁC</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {items.map(item => (
-                              <tr key={item.id} className="border-b border-[var(--color-border)]/30 last:border-0 hover:bg-[var(--color-card-bg)]/50 transition-colors">
-                                <td className="py-3 px-6">
-                                   <div className="font-semibold text-sm">{item.name}</div>
-                                </td>
-                                <td className="py-3 px-6 text-center text-sm font-medium text-[var(--color-text-muted)]">{item.calories} kcal</td>
-                                <td className="py-3 px-6 text-center text-sm font-medium text-[var(--color-primary)]">{item.protein}g</td>
-                                <td className="py-3 px-6 text-center text-sm font-medium text-blue-400">{item.carbs}g</td>
-                                <td className="py-3 px-6 text-center text-sm font-medium text-orange-400">{item.fat}g</td>
-                                {removeMealItem && <td className="py-3 px-6 text-right">
-                                   <div className="flex items-center justify-end gap-2 text-[var(--color-text-muted)]">
-                                     <button onClick={() => removeMealItem(item.id)} className="p-1.5 hover:text-red-400 transition-colors rounded" aria-label="Xóa món ăn"><Trash2 className="w-3.5 h-3.5" /></button>
-                                   </div>
-                                </td>}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                     </div>
-                   )}
-                </div>
-              );
-            })}
-         </div>
+        <h1 className="text-3xl font-semibold">Dinh dưỡng</h1>
+        <p className={muted}>{selectedDate === today ? 'Hôm nay' : formatVietnamShortDate(selectedDate)}</p>
       </div>
-      </>}
-    </div>
-  );
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2" title="Ngày dinh dưỡng">
+          <CalendarDays size={17} aria-hidden />
+          <input aria-label="Ngày dinh dưỡng" type="date" value={selectedDate} onChange={e => changeDate(e.target.value)} className={inputStyle} />
+        </label>
+        {selectedDate !== today && <button type="button" className={buttonStyle} onClick={() => changeDate(today)}>Hôm nay</button>}
+      </div>
+    </header>
+
+    {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+    {catalogError && <div role="status" className="flex flex-wrap items-center gap-2 text-sm">
+      <span>Chưa tải được danh mục thực phẩm.</span><button type="button" onClick={retryCatalog} className={buttonStyle}>Thử lại</button>
+    </div>}
+
+    {!data.nutritionPlan.setup && !editTemplate && <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
+      <h2 className="font-semibold">Meal plan 3 bữa</h2>
+      <p className={'my-2 text-sm ' + muted}>Cơm trắng chín, ức gà sống, trứng, rau và dầu. Khẩu phần lấy từ meal plan bạn cung cấp.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={primaryButton} onClick={() => run(() => saveSetup(createPersonalMealPrep(catalog), past ? undefined : selectedDate))}>Dùng meal plan 3 bữa</button>
+        <button type="button" className={buttonStyle} onClick={() => setEditTemplate(true)}>Xem và chỉnh khẩu phần</button>
+      </div>
+    </section>}
+
+    {(editTemplate || editProps) && <div ref={editing} tabIndex={-1} className="scroll-mt-4">
+    {editTemplate && <MealTemplateEditor
+      setup={data.nutritionPlan.setup} catalog={catalog}
+      onCancel={() => setEditTemplate(false)}
+      onSave={setup => run(() => {
+        saveSetup(setup, data.nutritionPlan.setup || past ? undefined : selectedDate);
+        setEditTemplate(false);
+      })}
+    />}
+
+    {editProps && <MealEditor key={editor?.type + '-' + editor?.meal.id + '-' + (editor?.type === 'edit' ? editor.item.id : '')} {...editProps} />}
+    </div>}
+
+    {next && <MealCard meal={next} data={data} next isPast={past} canLog={canLog} onEdit={setEditor}
+      onConfirm={meal => run(() => confirmMeal(meal.id))} onClose={closeMeal} onRemove={removeItem} />}
+
+    <section aria-label="Tổng dinh dưỡng ngày" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3 sm:p-5">
+      <h2 className="mb-2 font-semibold">Tổng trong ngày</h2>
+      <table className="w-full table-fixed text-left text-xs tabular-nums sm:text-sm">
+        <thead className={muted}><tr><th scope="col" className="w-[31%] py-2">Chỉ số</th><th scope="col">Đã ăn</th><th scope="col">So mục tiêu</th><th scope="col">Dự kiến</th></tr></thead>
+        <tbody className="divide-y divide-[var(--color-border)] border-t border-[var(--color-border)]">
+          {macroKeys.map(key => {
+            const delta = summary.remaining[key];
+            const format = (value: number) => numberLabel(value) + ' ' + macroUnits[key];
+            return <tr key={key}>
+              <th scope="row" className="py-2.5 font-medium">{macroNames[key]}</th>
+              <td>{summary.unknown.has(key) ? (summary.actual[key] ? '≥ ' + format(summary.actual[key]) : 'Chưa rõ') : format(summary.actual[key])}</td>
+              <td>{delta === null ? '—' : delta < 0 ? 'Vượt ' + format(-delta) : 'Còn ' + format(delta)}</td>
+              <td>{summary.projectedUnknown.has(key) ? (summary.projected[key] ? '≥ ' + format(summary.projected[key]) : 'Chưa rõ') : format(summary.projected[key])}</td>
+            </tr>;
+          })}
+        </tbody>
+      </table>
+      {summary.incomplete && <p className={'mt-2 text-sm ' + muted}>Nhật ký ngày này chưa đầy đủ. Phần chênh lệch tính theo lượng đã ghi.</p>}
+      {summary.unknown.size > 0 && <p className={'mt-2 text-sm ' + muted}>Một số món còn thiếu chỉ số dinh dưỡng.</p>}
+      {data.nutritionPlan.setup?.reference && <p className={'mt-2 text-sm ' + muted}>Mốc từ meal plan gốc · 2.418 kcal · P 183,3 g · C 300,6 g · F 53,7 g</p>}
+    </section>
+
+    <section className="grid gap-3" aria-label="Các bữa trong ngày">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{next ? 'Các bữa khác' : 'Các bữa trong ngày'}</h2>
+        {data.nutritionPlan.setup && !editTemplate && <button type="button" className={buttonStyle} onClick={() => setEditTemplate(true)}>Sửa meal mẫu</button>}
+      </div>
+      {!isPrepared && !past && data.nutritionPlan.setup && <button type="button" className={buttonStyle + ' justify-self-start'} onClick={() => run(createDay)}>Tạo kế hoạch ngày này</button>}
+      {!meals.length && canLog && <button type="button" className={buttonStyle + ' justify-self-start'} onClick={() => run(addLogSlots)}>Mở bữa để ghi</button>}
+      {displayMeals.filter(meal => meal.id !== next?.id).map(meal => <MealCard key={meal.id} meal={meal} data={data} next={false}
+        isPast={past} canLog={canLog} onEdit={setEditor} onConfirm={row => run(() => confirmMeal(row.id))}
+        onClose={closeMeal} onRemove={removeItem} />)}
+    </section>
+
+    {!!free.length && !!meals.length && <details className="rounded-xl border border-[var(--color-border)] p-4">
+      <summary className="cursor-pointer font-semibold">Phần còn lại chưa xếp bữa</summary>
+      <ul className="mt-3 grid gap-2">{free.map(({ portion, units }) => <li key={portion.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span>{portion.food.name} · {numberLabel(units / 10)} g</span>
+        <select className={inputStyle + ' w-auto'} aria-label={'Xếp ' + portion.food.name} value="" onChange={e => {
+          const meal = meals.find(row => row.id === e.target.value);
+          if (meal) setEditor({ type: 'assign', meal, available: units, name: portion.food.name, portionId: portion.id });
+        }}>
+          <option value="">Chọn bữa</option>{meals.map(meal => <option key={meal.id} value={meal.id}>{meal.name}</option>)}
+        </select>
+      </li>)}</ul>
+    </details>}
+
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] p-4" aria-label="Nhật ký nước">
+      <div className="flex items-center gap-2"><Droplets size={18} aria-hidden /><div><h2 className="font-semibold">Nước đã uống</h2>
+        <p className={'text-sm ' + muted}>{numberLabel(water)} / 4.000 ml</p>
+        <progress aria-label="Tiến độ uống nước" max={4000} value={Math.min(water, 4000)} className="h-2 w-full max-w-48 accent-blue-400" /></div></div>
+      {canLog && <div className="flex gap-2">
+        {[250, 500].map(ml => <button key={ml} type="button" className={buttonStyle} onClick={() => addWater(ml)}>+{ml} ml</button>)}
+      </div>}
+    </section>
+  </div>;
 }

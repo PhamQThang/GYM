@@ -2,15 +2,18 @@ import { useTrackerStore, PERSISTED_DATA_KEYS, readLegacyTrackerState, type Pers
 import { isValidProgressionIncrement } from '../../workout/model/workout-validation';
 import { getSessionExerciseId } from '../../workout/model/workout-plans';
 import { EXERCISE_CATALOG, SEED_FOODS, SEED_MEAL_TEMPLATES, SEED_PROGRAM, SEED_WORKOUT_DAYS, SEED_WORKOUT_EXERCISES } from './seed';
+import { emptyNutritionPlan, freePortionUnits, isGram, macroKeys } from '../../nutrition/model/meal-planning';
 
 // Constants
-const SCHEMA_VERSION = 1;
 const APP_IDENTIFIER = "PULSE";
 
 /** Deliberately select data fields even when the caller passes the whole store. */
 export function createBackupPayload(state: PersistedAppData) {
   const data = Object.fromEntries(PERSISTED_DATA_KEYS.map(key => [key, state[key]])) as PersistedAppData;
-  return { app: APP_IDENTIFIER, schema_version: SCHEMA_VERSION, exported_at: new Date().toISOString(), data };
+  const plan = state.nutritionPlan;
+  const needsV2 = plan.setup || plan.portions.length || Object.keys(plan.days).length
+    || state.mealItems.some(item => item.confirmation_id) || state.meals.some(meal => meal.status === 'SKIPPED' || meal.status === 'MISSING');
+  return { app: APP_IDENTIFIER, schema_version: needsV2 ? 2 : 1, exported_at: new Date().toISOString(), data };
 }
 
 export function exportData() {
@@ -68,6 +71,7 @@ const positiveInteger: Rule = (v, p) => { integer(v, p); return (v as number) > 
 const progressionIncrement: Rule = (v, p) => isValidProgressionIncrement(v) ? v : fail(p);
 const boolean: Rule = (v, p) => typeof v === 'boolean' ? v : fail(p);
 const optional = (rule: Rule): Rule => (v, p) => v === undefined ? undefined : rule(v, p);
+const nullable = (rule: Rule): Rule => (v, p) => v === null ? null : rule(v, p);
 const oneOf = (...values: string[]): Rule => (v, p) => typeof v === 'string' && values.includes(v) ? v : fail(p);
 // Existing seed backups include a Vietnamese period label and a display description.
 // Keep those labels while validating their clock portion; new plain times use 24h.
@@ -103,6 +107,29 @@ const schema = (fields: Record<string, Rule>): Rule => (v, p) => {
     return value === undefined ? [] : [[key, value]];
   }));
 };
+const macroSchema = schema({ calories: number, protein: number, carbs: number, fat: number });
+const availableMacroSchema = schema({
+  calories: nullable(number), protein: nullable(number), carbs: nullable(number), fat: nullable(number),
+});
+const grams: Rule = (v, p) => typeof v === 'number' && isGram(v) ? v : fail(p);
+const basisSchema = schema({ id, name: id, grams, macros: availableMacroSchema, estimated: optional(boolean) });
+const portionSchema = schema({
+  id, originMealId: id, food: basisSchema, units: positiveInteger, removed: integer, countLabel: optional(text),
+  allocations: (v, p) => list(v, schema({ mealId: id, units: positiveInteger }), p),
+});
+const prepSchema = schema({
+  reference: nullable(macroSchema),
+  meals: (v, p) => list(v, schema({
+    name: id, time: scheduledTime,
+    lines: (lines, path) => list(lines, schema({ food: basisSchema, units: positiveInteger, countLabel: optional(text) }), path),
+  }), p),
+});
+const nutritionPlanSchema = schema({
+  setup: nullable(prepSchema), portions: (v, p) => collection(v, portionSchema, p),
+  days: (v, p) => Object.fromEntries(Object.entries(object(v, p)).map(([key, value]) => [
+    date(key, p), availableMacroSchema(value, p + '.' + key),
+  ])),
+});
 const userSchema = schema({
   id, name: id, height: optional(number), current_weight: number, target_weight: number,
   goal_type: optional(oneOf('Lean Bulk', 'Cut', 'Maintenance')),
@@ -136,9 +163,11 @@ const collectionSchemas = {
     carbs_per_serving: number, fat_per_serving: number, is_quick_add: boolean, ...flags }),
   mealTemplates: schema({ id, user_id: id, name: id, scheduled_time: scheduledTime, description: text, ...flags }),
   meals: schema({ id, user_id: id, date, template_id: id, name: id, scheduled_time: scheduledTime, description: text,
-    status: oneOf('PLANNED', 'CONSUMED', 'MISSED') }),
+    status: oneOf('PLANNED', 'CONSUMED', 'MISSED', 'SKIPPED', 'MISSING') }),
   mealItems: schema({ id, meal_id: id, food_id: optional(id), name: id, calories: number, protein: number,
-    carbs: number, fat: number, logged_at: optional(timestamp) }),
+    carbs: number, fat: number, logged_at: optional(timestamp), grams: optional(grams), basis: optional(basisSchema),
+    unknown_macros: optional((v, p) => list(v, oneOf(...macroKeys), p)), estimated: optional(boolean),
+    portion_id: optional(id), allocation_meal_id: optional(id), confirmation_id: optional(id) }),
   weightLogs: schema({ id, user_id: id, date, weight: number }),
   activeSets: setSchema,
 };
@@ -155,6 +184,10 @@ function collection(value: unknown, rule: Rule, path: string): JsonObject[] {
     ids.add(result.id);
     return result;
   });
+}
+function list(value: unknown, rule: Rule, path: string) {
+  if (!Array.isArray(value)) return fail(path);
+  return value.map((entry, index) => rule(entry, `${path}[${index}]`));
 }
 
 export type ImportResult =
@@ -186,12 +219,13 @@ export function assignTrackerOwner(data: PersistedAppData, owner: string): Persi
 export function validateImportPayload(jsonText: string): ImportResult {
   try {
     const raw = object(JSON.parse(jsonText) as unknown, 'tệp JSON');
-    if (raw.app !== APP_IDENTIFIER || raw.schema_version !== SCHEMA_VERSION) fail('ứng dụng hoặc phiên bản');
+    if (raw.app !== APP_IDENTIFIER || (raw.schema_version !== 1 && raw.schema_version !== 2)) fail('ứng dụng hoặc phiên bản');
     if (raw.exported_at !== undefined) timestamp(raw.exported_at, 'exported_at');
     const input = object(raw.data, 'data');
     const warnings: string[] = [];
     const missingFoods = input.foods === undefined;
     const data: JsonObject = { user: userSchema(input.user, 'user') };
+    data.nutritionPlan = raw.schema_version === 2 ? nutritionPlanSchema(input.nutritionPlan, 'nutritionPlan') : emptyNutritionPlan();
     let restoredMetadata = false;
     for (const [key, rule] of Object.entries(collectionSchemas)) {
       let entries: unknown = key === 'foods' && missingFoods ? SEED_FOODS : input[key];
@@ -234,6 +268,7 @@ export function validateImportPayload(jsonText: string): ImportResult {
     const programs = byId(result.programs), days = byId(result.workoutDays), exercises = byId(result.exercises);
     const workoutExercises = byId(result.workoutExercises), meals = byId(result.meals), templates = byId(result.mealTemplates);
     const foods = byId(result.foods), history = byId(result.workoutHistory);
+    const portions = byId(result.nutritionPlan.portions);
     const check = (condition: boolean, path: string) => { if (!condition) fail(path); };
     const owned = (owner: string, path: string) => check(owner === result.user.id, `${path}: khác người dùng`);
     if (result.activeProgramId) {
@@ -261,11 +296,20 @@ export function validateImportPayload(jsonText: string): ImportResult {
     }
     for (const item of result.mealItems) {
       check(meals.has(item.meal_id), `mealItems.${item.id}.meal_id`);
+      if (item.portion_id) {
+        check(portions.has(item.portion_id) && !!item.grams && !!item.basis &&
+          !!item.allocation_meal_id && meals.has(item.allocation_meal_id), `mealItems.${item.id}.portion_id`);
+      }
       if (item.food_id && !foods.has(item.food_id)) {
         if (!missingFoods) fail(`mealItems.${item.id}.food_id`);
         // Preserve the actual logged snapshot; do not invent a custom catalog entry.
         delete item.food_id;
       }
+    }
+    for (const portion of result.nutritionPlan.portions) {
+      check(meals.has(portion.originMealId) && portion.allocations.every(row => meals.has(row.mealId)), 'nutritionPlan.portions');
+      check(new Set(portion.allocations.map(row => row.mealId)).size === portion.allocations.length &&
+        freePortionUnits(portion, result.mealItems) >= 0, 'nutritionPlan.portions.grams');
     }
     for (const log of result.weightLogs) owned(log.user_id, `weightLogs.${log.id}`);
     const sessions = [...result.workoutHistory, ...(result.activeSession ? [result.activeSession] : [])];

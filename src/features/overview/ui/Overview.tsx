@@ -246,7 +246,9 @@ export default function Overview({
                 {user.target_calories !== null && <span className="text-sm text-[var(--color-text-muted)] font-medium">/ {user.target_calories.toLocaleString()}</span>}
               </div>
               <div className="text-xs font-semibold text-[var(--color-primary)] mt-1">
-                {adherence.remaining !== null ? `${adherence.remaining.toLocaleString()} KCAL CÒN LẠI` : hasNutritionTarget ? 'Chưa ghi bữa ăn hôm nay' : 'Chưa đặt mục tiêu calo'}
+                {adherence.remaining !== null
+                  ? `${Math.abs(adherence.remaining).toLocaleString()} KCAL ${adherence.remaining < 0 ? 'VƯỢT MỤC TIÊU' : 'CÒN LẠI'}`
+                  : hasNutritionTarget ? 'Chưa đủ số liệu kcal hôm nay' : 'Chưa đặt mục tiêu calo'}
               </div>
               {hasNutritionTarget && onOpenNutrition && !nutritionActionLabel && <p className="text-xs text-[var(--color-text-muted)] mt-1 leading-snug">Thặng dư năng lượng</p>}
             </div>

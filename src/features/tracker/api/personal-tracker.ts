@@ -3,6 +3,7 @@ import type { Database, Json } from '../../../shared/api/database.types';
 import { assignTrackerOwner, createBackupPayload, validateImportPayload } from '../model/data-management';
 import { EXERCISE_CATALOG, SEED_FOODS, SEED_MEAL_TEMPLATES } from '../model/seed';
 import type { PersistedAppData } from '../model/tracker-store';
+import { emptyNutritionPlan } from '../../nutrition/model/meal-planning';
 
 type Api = SupabaseClient<Database>;
 export type PersonalTrackerBackup = ReturnType<typeof createBackupPayload>;
@@ -26,6 +27,7 @@ export function createEmptyPersonalTracker(owner: string, name: string): Persist
     mealTemplates: SEED_MEAL_TEMPLATES.map(template => ({ ...template, user_id: owner })),
     meals: [],
     mealItems: [],
+    nutritionPlan: emptyNutritionPlan(),
     weightLogs: [],
     waterLogs: {},
     workoutHistory: [],

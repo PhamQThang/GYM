@@ -3,6 +3,7 @@ import { toLocalDateKey, localDateKeyToVietnamNoonIso } from '../../tracker/mode
 import { SEED_FOODS, SEED_MEAL_TEMPLATES, SEED_MEALS, SEED_MEAL_ITEMS } from '../../tracker/model/seed';
 import type { TrackerEditorState } from '../../tracker/model/tracker-store';
 import type { Food, Meal, MealItem, MealTemplate } from '../../tracker/model/types';
+import { applyMealAction, buildDailyPlan, emptyNutritionPlan, targetsFromUser, type MealAction, type MealPrep, type NutritionPlan } from './meal-planning';
 
 export interface NutritionState {
   foods: Food[];
@@ -10,6 +11,10 @@ export interface NutritionState {
   meals: Meal[];
   mealItems: MealItem[];
   waterLogs: Record<string, number>;
+  nutritionPlan: NutritionPlan;
+  saveMealPrep: (setup: MealPrep, date?: string) => void;
+  planNutritionDay: (date: string) => void;
+  changeNutrition: (action: MealAction, destinationDate?: string) => void;
 
   logMealItem: (mealId: string, food: Food, dateKey: string) => void;
   removeMealItem: (itemId: string) => void;
@@ -32,6 +37,23 @@ export const createNutritionSlice: StateCreator<TrackerEditorState, [], [], Nutr
   meals: SEED_MEALS,
   mealItems: SEED_MEAL_ITEMS,
   waterLogs: { [toLocalDateKey(new Date())]: 3200 },
+  nutritionPlan: emptyNutritionPlan(),
+
+  saveMealPrep: (setup, date) => set(state => {
+    const nutritionPlan = { ...state.nutritionPlan, setup: structuredClone(setup) };
+    const current = { nutritionPlan, meals: state.meals, mealItems: state.mealItems, mealTemplates: state.mealTemplates };
+    return date ? buildDailyPlan(current, state.user.id, date, targetsFromUser(state.user)) : { nutritionPlan };
+  }),
+
+  planNutritionDay: (date) => set(state => buildDailyPlan(state, state.user.id, date, targetsFromUser(state.user))),
+
+  changeNutrition: (action, destinationDate) => set(state => {
+    const needsDestination = action.type === 'move' && !state.meals.some(meal => meal.id === action.to);
+    const prepared = needsDestination && destinationDate && destinationDate >= toLocalDateKey(new Date())
+      ? buildDailyPlan(state, state.user.id, destinationDate, targetsFromUser(state.user))
+      : state;
+    return applyMealAction(prepared, action);
+  }),
 
   logMealItem: (mealId, food, dateKey) => {
     const todayKey = toLocalDateKey(new Date());
@@ -87,12 +109,14 @@ export const createNutritionSlice: StateCreator<TrackerEditorState, [], [], Nutr
   },
 
   ensureMealsForDate: (dateKey) => {
-    const { meals, mealTemplates } = get();
+    const { meals, mealTemplates, nutritionPlan } = get();
     const reconciledMeals = expirePlannedMeals(meals);
 
     const newMeals: Meal[] = [];
 
-    for (const template of mealTemplates) {
+    const preparedTemplates = mealTemplates.filter(template => template.id.startsWith('prep-template-'));
+    const templates = nutritionPlan.setup && preparedTemplates.length ? preparedTemplates : mealTemplates;
+    for (const template of templates) {
       const exists = meals.some(
         m => m.template_id === template.id && m.date === dateKey
       );

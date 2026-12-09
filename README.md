@@ -70,6 +70,18 @@ The supported runtime range is declared in `package.json`; npm and
 - To bring over older data on the same browser and site address, open **Cài đặt** and select **Nhập dữ liệu cũ từ trình duyệt**. You can also restore an exported JSON backup. Both actions ask before replacing the account's tracker data.
 - To verify an edit has reached Supabase, check for **Đã đồng bộ Supabase** at the top of the tracker. Drafts marked as kept on the device can be recovered after reopening the same browser and signing in to the same account. Use **Thử lại** to retry a failed sync.
 
+### Food macro catalog
+
+Apply migrations 008 through 010 in order. The catalog uses Vietnamese food names and distinguishes the cut and preparation where the source provides them. Energy is in kcal and carbs, fat, and protein are in grams per 100 g of edible food. Signed-in users can read the imported food entries. [Migration 008](supabase/008_food_catalog.sql) · [Migration 009](supabase/009_food_catalog_vietnam_only.sql) · [Migration 010](supabase/010_food_catalog_macros.sql)
+
+Generate the import transaction from the prepared `selected-foods-100g.csv` with Python 3.12 or newer. This file keeps a source link for each food. Run the resulting SQL as a database administrator. Re-imports update rows using their stable source IDs.
+
+```sh
+python scripts/prepare-food-catalog.py <dataset-folder> food-catalog-macros.sql
+```
+
+Apply [migration 011](supabase/011_personal_tracker_backup_v2.sql) before deploying the meal prep screen. It adds support for v2 nutrition backups while existing accounts can still read and restore v1 backups. In **Dinh dưỡng**, choose **Dùng meal plan 3 bữa** to start with the provided daily portions.
+
 For Google sign-in on hosted Supabase, create a Google OAuth Web client. Add the
 hosted Supabase `/auth/v1/callback` URL as a Google authorized redirect URI.
 Enable Google in Supabase Auth and enter the OAuth client ID and secret there.
