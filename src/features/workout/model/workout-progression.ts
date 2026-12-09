@@ -19,6 +19,8 @@ export function getProgressionSuggestion(plan: WorkoutExercise, context: Progres
   const { progression_increment_kg: increment, planned_sets: count, rep_range_min: min, rep_range_max: max } = plan;
   if (activeSession?.status !== 'IN_PROGRESS' || activeSession.workout_day_id !== plan.workout_day_id
     || plan.is_active === false || !isValidProgressionIncrement(increment) || min < 1) return null;
+  if (activeSets.some(set => set.session_id === activeSession.id && set.workout_exercise_id === plan.id
+    && set.status === 'COMPLETED')) return null;
   const exerciseId = getSessionExerciseId(activeSession, plan);
 
   const current = plannedSetsFor(activeSets, activeSession.id, plan.id);

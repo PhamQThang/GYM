@@ -6,11 +6,11 @@ import { WorkoutSet } from '../../tracker/model/types';
 interface SetRowProps {
   workoutSet: WorkoutSet;
   prevPerf: WorkoutSet | null;
-  bestReps?: number;
+  bestRepsByWeight: ReadonlyMap<number, number>;
   isPr?: boolean;
 }
 
-const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestReps, isPr }: SetRowProps) {
+const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestRepsByWeight, isPr }: SetRowProps) {
   const updateSet = useTrackerStore((s) => s.updateSet);
   const completeSet = useTrackerStore((s) => s.completeSet);
   const uncompleteSet = useTrackerStore((s) => s.uncompleteSet);
@@ -20,24 +20,27 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestReps, isPr
   const isCompleted = workoutSet.status === 'COMPLETED';
 
   // UI Buffers to allow empty string edits without pushing NaN to domain state
-  const getInitialWeight = () => workoutSet.weight === 0 && workoutSet.status === 'PLANNED' ? '' : workoutSet.weight;
+  const savedWeight = workoutSet.weight;
+  const defaultWeight = savedWeight === 0 && workoutSet.status === 'PLANNED' ? '' : savedWeight;
 
   const DEFAULT_WEIGHT_STEP = 2.5;
   const DEFAULT_REPS_STEP = 1;
 
-  const [localWeight, setLocalWeight] = React.useState<string | number>(getInitialWeight());
+  const [localWeight, setLocalWeight] = React.useState<string | number>(defaultWeight);
   const [localReps, setLocalReps] = React.useState<string | number>(workoutSet.reps || '');
   const [isEditingWeight, setIsEditingWeight] = React.useState(false);
   const [isEditingReps, setIsEditingReps] = React.useState(false);
   const [showMenu, setShowMenu] = React.useState(false);
   const [weightError, setWeightError] = React.useState('');
   const [repsError, setRepsError] = React.useState('');
+  const historyId = React.useId();
+  const enteredWeight = localWeight === '' || weightError ? undefined : Number(localWeight);
+  const bestReps = enteredWeight === undefined ? undefined : bestRepsByWeight.get(enteredWeight);
 
   React.useEffect(() => {
     if (isEditingWeight || weightError) return;
-    const nextWeight = workoutSet.weight === 0 && workoutSet.status === 'PLANNED' ? '' : workoutSet.weight;
-    setLocalWeight(nextWeight);
-  }, [workoutSet.weight, workoutSet.status, isEditingWeight, weightError]);
+    setLocalWeight(value => value !== '' && Number(value) === savedWeight ? value : defaultWeight);
+  }, [savedWeight, defaultWeight, isEditingWeight, weightError]);
 
   React.useEffect(() => {
     if (isEditingReps || repsError) return;
@@ -69,12 +72,6 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestReps, isPr
   };
 
   const handleWeightFocus = () => setIsEditingWeight(true);
-  const handleWeightBlur = () => {
-    setIsEditingWeight(false);
-    // Keep invalid input visible until corrected; it has not reached the store.
-    if (weightError) return;
-    setLocalWeight(workoutSet.weight === 0 && workoutSet.status === 'PLANNED' ? '' : workoutSet.weight);
-  };
 
   const handleRepsFocus = () => setIsEditingReps(true);
   const handleRepsBlur = () => {
@@ -109,14 +106,14 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestReps, isPr
         {/* Set Number & Previous */}
         <div className="col-span-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 md:col-span-1 md:flex-col">
            <span className="font-bold text-sm tracking-wider">HIỆP {workoutSet.set_number}</span>
-           {prevPerf ? (
-             <span className="inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)]"><History className="size-3 shrink-0" /> Trước {prevPerf.weight} kg × {prevPerf.reps}</span>
-           ) : null}
-           {bestReps !== undefined && !weightError && (
-             <span className="text-xs text-[var(--color-primary)]">
-               {workoutSet.weight.toLocaleString('vi-VN')} kg · tốt nhất {bestReps} rep
-             </span>
-           )}
+           {(prevPerf || bestReps !== undefined) && <div id={historyId} className="flex flex-wrap gap-x-2 gap-y-1 text-xs">
+             {prevPerf && <span className="inline-flex items-center gap-1 text-[var(--color-text-muted)]">
+               <History className="size-3 shrink-0" aria-hidden /> Trước {prevPerf.weight.toLocaleString('vi-VN')} kg × {prevPerf.reps} rep
+             </span>}
+             {enteredWeight !== undefined && bestReps !== undefined && <span className="text-[var(--color-primary)]">
+               {enteredWeight.toLocaleString('vi-VN')} kg · tốt nhất {bestReps} rep
+             </span>}
+           </div>}
         </div>
 
         {/* Inputs */}
@@ -137,11 +134,12 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestReps, isPr
                   type="number"
                   inputMode="decimal"
                   aria-label={`Khối lượng (kg) cho hiệp ${workoutSet.set_number}`}
+                  aria-describedby={prevPerf || bestReps !== undefined ? historyId : undefined}
                   value={localWeight}
                   aria-invalid={!!weightError}
                   onChange={handleWeightChange}
                   onFocus={handleWeightFocus}
-                  onBlur={handleWeightBlur}
+                  onBlur={() => setIsEditingWeight(false)}
                   className="order-first col-span-2 h-11 w-full min-w-0 rounded-lg border border-[var(--color-border)] bg-transparent text-center text-lg font-bold outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] md:order-none md:w-20 md:rounded-none md:border-0 md:border-b md:text-2xl"
                   disabled={isCompleted}
                   placeholder="0"

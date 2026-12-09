@@ -1,6 +1,6 @@
 import { useTrackerStore, PERSISTED_DATA_KEYS, readLegacyTrackerState, type PersistedAppData } from './tracker-store';
 import { isValidProgressionIncrement } from '../../workout/model/workout-validation';
-import { getSessionExerciseId } from '../../workout/model/workout-plans';
+import { getSessionExerciseId, getWorkoutSetExerciseId } from '../../workout/model/workout-plans';
 import { EXERCISE_CATALOG, SEED_FOODS, SEED_MEAL_TEMPLATES, SEED_PROGRAM, SEED_WORKOUT_DAYS, SEED_WORKOUT_EXERCISES } from './seed';
 import { emptyNutritionPlan, freePortionUnits, isGram, macroKeys } from '../../nutrition/model/meal-planning';
 
@@ -344,8 +344,12 @@ export function validateImportPayload(jsonText: string): ImportResult {
         check(!!session && session.id === set.session_id, `sets.${set.id}.session_id`);
         const slot = workoutExercises.get(set.workout_exercise_id);
         check(!!slot && slot.workout_day_id === session?.workout_day_id, `sets.${set.id}: bài tập khác buổi`);
-        if (slot && session) check((set.exercise_id ?? slot.exercise_id) === getSessionExerciseId(session, slot),
-          `sets.${set.id}: sai bài đã tập`);
+        if (slot && session) {
+          const exerciseId = getWorkoutSetExerciseId(set, session, slot.exercise_id);
+          check(exerciseId === getSessionExerciseId(session, slot), `sets.${set.id}: sai bài đã tập`);
+          // Restore the actual exercise for older substituted sets used in history and PR calculations.
+          if (exerciseId !== slot.exercise_id) set.exercise_id = exerciseId;
+        }
       }
     }
     check(result.restTimerActive ? result.restTimerEndsAt !== null : result.restTimerEndsAt === null, 'timer: trạng thái không nhất quán');

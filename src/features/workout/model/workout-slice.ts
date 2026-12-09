@@ -4,6 +4,7 @@ import { EXERCISE_CATALOG, SEED_PROGRAM, SEED_WORKOUT_DAYS, SEED_WORKOUT_EXERCIS
 import type { TrackerEditorState } from '../../tracker/model/tracker-store';
 import type { Exercise, WorkoutSession, WorkoutSet, WorkoutProgram, WorkoutDay, WorkoutDayFields, WorkoutExercise, WorkoutScheduleMode, WorkoutScheduleOverride } from '../../tracker/model/types';
 import { getProgressionSuggestion } from './workout-progression';
+import { findLastSessionSets } from './workout-rep-history';
 import { getPlannedSetCounts } from './workout-adherence';
 import { suggestStarterPlan, type StarterPlanPreferences } from './starter-plan';
 import { isValidSetInput, isValidWorkoutPlan } from './workout-validation';
@@ -402,19 +403,7 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
 
   getLastSessionSets: (exerciseId, preferredSlotId) => {
     const { setHistory, workoutHistory, workoutExercises, user } = get();
-    const weIds = new Set(workoutExercises.filter(we => we.exercise_id === exerciseId).map(we => we.id));
-    const mappedSets = setHistory.filter(set => set.status === 'COMPLETED'
-      && (set.exercise_id ? set.exercise_id === exerciseId : weIds.has(set.workout_exercise_id)));
-    if (mappedSets.length === 0) return [];
-    const sortedSessions = workoutHistory.filter(session => session.status === 'COMPLETED' && session.user_id === user.id).reverse()
-      .sort((a, b) => Date.parse(b.start_time) - Date.parse(a.start_time));
-    for (const session of sortedSessions) {
-      const sessionSets = mappedSets.filter(set => set.session_id === session.id);
-      const slot = sessionSets.find(set => set.workout_exercise_id === preferredSlotId) ?? sessionSets[0];
-      if (slot) return sessionSets.filter(set => set.workout_exercise_id === slot.workout_exercise_id)
-        .sort((a, b) => a.set_number - b.set_number);
-    }
-    return [];
+    return findLastSessionSets(exerciseId, user.id, workoutHistory, setHistory, workoutExercises, preferredSlotId);
   },
 
   // Exercise Library and Workout Plans

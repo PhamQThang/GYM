@@ -1,0 +1,136 @@
+import { expect, test } from '@playwright/test';
+import type { PersonalTrackerBackup } from '../../src/features/tracker/api/personal-tracker';
+import type { WorkoutSession, WorkoutSet } from '../../src/features/tracker/model/types';
+import { mockTracker, owner } from './tracker-fixture';
+
+const slotId = 'test-slot';
+const exerciseId = 'test-smith';
+const fallbackId = 'test-pec-deck';
+const dayId = 'test-day';
+const programId = 'test-program';
+const fallbackName = 'Ép ngực với máy Pec Deck có đệm tựa lưng và tay cầm điều chỉnh';
+const fixedTime = new Date('2026-12-09T05:00:00Z');
+
+function workoutFixture(): PersonalTrackerBackup {
+  const flags = { is_system: false, is_modified: true };
+  const sessions: WorkoutSession[] = [4, 5, 6, 7, 8].map(date => ({
+    id: 'history-' + date,
+    user_id: owner,
+    workout_day_id: dayId,
+    start_time: '2026-12-0' + date + 'T05:00:00Z',
+    end_time: '2026-12-0' + date + 'T05:10:00Z',
+    status: 'COMPLETED',
+    total_volume: 0,
+    ...(date === 7 && { exercise_substitutions: { [slotId]: fallbackId } }),
+  }));
+  const sets: WorkoutSet[] = [
+    { weight: 0, reps: 6 },
+    { weight: 50, reps: 10 },
+    { weight: 52.5, reps: 7 },
+    { weight: 35, reps: 9, exercise_id: fallbackId },
+    { weight: 50, reps: 8 },
+  ].map((set, index) => ({
+    ...set,
+    id: 'historical-set-' + index,
+    session_id: sessions[index]!.id,
+    workout_exercise_id: slotId,
+    set_number: 1,
+    status: 'COMPLETED',
+  }));
+  return {
+    app: 'PULSE', schema_version: 1, exported_at: fixedTime.toISOString(),
+    data: {
+      user: {
+        id: owner, name: 'Người thử', current_weight: 0, target_weight: 0, weight_unit: 'kg',
+        target_calories: 0, target_protein: 0, target_carbs: 0, target_fat: 0, energy_unit: 'kcal', soundEnabled: false,
+      },
+      exercises: [{ id: exerciseId, name: 'Đẩy ngực trên với máy Smith' }, { id: fallbackId, name: fallbackName }]
+        .map(exercise => ({ ...exercise, ...flags, primary_muscle: 'Ngực', secondary_muscles: [], type: 'Machine' })),
+      programs: [{ ...flags, id: programId, name: 'Giáo án thử', phase: '', description: '' }],
+      activeProgramId: programId,
+      workoutDays: [{ ...flags, id: dayId, program_id: programId, name: 'Push', day_of_week: 3, is_active: true, focus: '', notes: '' }],
+      workoutExercises: [{
+        ...flags, id: slotId, workout_day_id: dayId, exercise_id: exerciseId, fallback_exercise_id: fallbackId,
+        order_index: 0, planned_sets: 1, rep_range_min: 8, rep_range_max: 10, rest_seconds: 0, progression_increment_kg: 2.5, notes: '',
+      }],
+      workoutHistory: sessions, setHistory: sets, workoutScheduleOverrides: [],
+      nutritionPlan: { setup: null, days: {}, portions: [] },
+      foods: [], mealTemplates: [], meals: [], mealItems: [], weightLogs: [], waterLogs: {},
+      activeSession: null, activeSets: [], restTimerActive: false, restTimerSeconds: 0, restTimerEndsAt: null,
+    },
+  };
+}
+
+for (const width of [390, 320, 1280]) {
+  test(`xem lịch sử theo mức tạ, đổi bài và lưu hiệp ở ${width}px`, async ({ page, context }) => {
+    const api = await mockTracker(context, { initial: workoutFixture() });
+    await page.setViewportSize({ width, height: 844 });
+    await page.clock.setFixedTime(fixedTime);
+    await page.goto('/workout');
+    const start = page.getByRole('button', { name: /Push/ });
+    await expect(start).toBeVisible();
+    await start.click();
+
+    const weight = page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' });
+    const reps = page.getByRole('spinbutton', { name: 'Số lần (reps) cho hiệp 1' });
+    const apply = page.getByRole('button', { name: 'Áp dụng gợi ý' });
+    const complete = page.getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true });
+    const changeExercise = page.getByRole('button', { name: /Máy bận\? Đổi sang/ });
+    const noOverflow = () => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(page.getByText('Trước 50 kg × 8 rep')).toBeVisible();
+    await expect(page.getByText('50 kg · tốt nhất 10 rep')).toBeVisible();
+    await expect(weight).toHaveValue('50');
+    await expect(reps).toHaveValue('8');
+    await expect(apply).toBeVisible();
+
+    await page.getByRole('button', { name: 'Thêm Hiệp' }).click();
+    await page.getByRole('button', { name: 'Hoàn thành hiệp 2', exact: true }).click();
+    await expect(apply).toBeHidden();
+    await expect(changeExercise).toBeHidden();
+    await page.getByRole('button', { name: 'Bỏ hoàn thành hiệp 2' }).click();
+    await apply.click();
+    await expect(reps).toHaveValue('9');
+
+    await weight.fill('52.5');
+    await expect(page.getByText('52,5 kg · tốt nhất 7 rep')).toBeVisible();
+    await expect(complete).toBeEnabled();
+    await weight.fill('');
+    await expect(page.getByText(/kg · tốt nhất/).first()).toBeVisible();
+    await expect(page.getByText('52,5 kg · tốt nhất 7 rep')).toBeHidden();
+    await expect(complete).toBeDisabled();
+    await weight.fill('-1');
+    await expect(page.getByText('52,5 kg · tốt nhất 7 rep')).toBeHidden();
+    await weight.fill('0');
+    await reps.focus();
+    await expect(weight).toHaveValue('0');
+    await expect(page.getByText('0 kg · tốt nhất 6 rep')).toBeVisible();
+    await weight.fill('50');
+    await noOverflow();
+
+    await changeExercise.click();
+    await expect(page.getByRole('heading', { name: fallbackName })).toBeVisible();
+    await expect(page.getByText('Trước 35 kg × 9 rep')).toBeVisible();
+    await expect(weight).toHaveValue('35');
+    await expect(reps).toHaveValue('9');
+    await weight.fill('37.5');
+    await reps.fill('8');
+    await noOverflow();
+    await complete.click();
+    await expect(apply).toBeHidden();
+    await expect(page.getByRole('button', { name: /Đổi bài/ })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Kết Thúc Tập' }).click();
+    await page.getByRole('button', { name: 'Kết thúc', exact: true }).click();
+    await page.getByRole('button', { name: 'Lưu buổi tập' }).click();
+    await expect.poll(() => api.current()?.data.setHistory.at(-1)).toMatchObject({
+      exercise_id: fallbackId, weight: 37.5, reps: 8, status: 'COMPLETED',
+    });
+    await page.getByRole('button', { name: 'Xem Lịch Sử' }).click();
+    await expect(page).toHaveURL(/\/history$/);
+    await page.reload();
+    await page.getByRole('button', { name: /Xem Chi Tiết/ }).first().click();
+    await expect(page.getByRole('heading', { name: fallbackName })).toBeVisible();
+    await expect(page.getByText(/37[.,]5/).first()).toBeVisible();
+    await expect(page.getByText('8', { exact: true }).first()).toBeVisible();
+  });
+}

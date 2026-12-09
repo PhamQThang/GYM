@@ -3,9 +3,17 @@ import type { Exercise, User, WorkoutDay, WorkoutExercise, WorkoutProgram, Worko
 
 export const WORKOUT_WEEKDAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 
-export function getSessionExerciseId(session: WorkoutSession, slot: Pick<WorkoutExercise, 'id' | 'exercise_id'>) {
+function getSessionSubstitution(session: WorkoutSession, slotId: string) {
   const substitutions = session.exercise_substitutions;
-  return substitutions && Object.hasOwn(substitutions, slot.id) ? substitutions[slot.id]! : slot.exercise_id;
+  return substitutions && Object.hasOwn(substitutions, slotId) ? substitutions[slotId] : undefined;
+}
+
+export function getSessionExerciseId(session: WorkoutSession, slot: Pick<WorkoutExercise, 'id' | 'exercise_id'>) {
+  return getSessionSubstitution(session, slot.id) ?? slot.exercise_id;
+}
+
+export function getWorkoutSetExerciseId(set: WorkoutSet, session: WorkoutSession, originalExerciseId?: string) {
+  return set.exercise_id ?? getSessionSubstitution(session, set.workout_exercise_id) ?? originalExerciseId;
 }
 
 export function getWorkoutFallbackExercise<T extends Pick<Exercise, 'id' | 'is_active'>>(

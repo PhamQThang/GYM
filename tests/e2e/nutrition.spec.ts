@@ -1,11 +1,9 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { createPersonalMealPrep } from '../../src/features/nutrition/model/meal-prep';
-import type { PersonalTrackerBackup } from '../../src/features/tracker/api/personal-tracker';
+import { mockTracker } from './tracker-fixture';
 
-const owner = '9bb8cc33-4510-4fde-9a52-97dfee2b9249';
 const today = '2026-12-09';
 const yesterday = '2026-12-08';
-const origin = 'http://127.0.0.1:3187';
 const foods = [...new Map(createPersonalMealPrep([]).meals.flatMap(meal =>
   meal.lines.map(({ food }) => [food.id, {
     id: food.id, name: food.name, name_vi: food.name,
@@ -13,53 +11,6 @@ const foods = [...new Map(createPersonalMealPrep([]).meals.flatMap(meal =>
     carbs_per_serving: food.macros.carbs, fat_per_serving: food.macros.fat,
   }] as const))).values()];
 
-async function mockNutrition(context: BrowserContext) {
-  let saved: { revision: number; payload: PersonalTrackerBackup } | null = null;
-  let offlineWriter: Page | null = null;
-  const expires = Math.floor(new Date('2026-12-10T05:00:00Z').getTime() / 1000);
-  const authUser = { id: owner, email: 'nutrition@example.test', email_confirmed_at: '2026-12-08T04:00:00Z', aud: 'authenticated', user_metadata: {} };
-  const fixtureToken = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ sub: owner, exp: expires })).toString('base64url'), 'fixture'].join('.');
-  await context.addInitScript(({ user, token, expiresAt }) => {
-    if (!localStorage.getItem('sb-nutrition-e2e-auth-token')) {
-      localStorage.setItem('sb-nutrition-e2e-auth-token', JSON.stringify({
-        access_token: token, refresh_token: 'mock-refresh', expires_at: expiresAt, token_type: 'bearer', user,
-      }));
-    }
-  }, { user: authUser, token: fixtureToken, expiresAt: expires });
-  await context.route('https://nutrition-e2e.supabase.co/**', async route => {
-    const request = route.request();
-    const url = new URL(request.url());
-    const headers = {
-      'access-control-allow-origin': origin,
-      'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
-      'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? 'authorization,apikey,content-type,prefer,x-client-info',
-    };
-    const response = (json: unknown) => route.fulfill({ status: 200, headers, json });
-    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (url.pathname === '/auth/v1/user') return response(authUser);
-    if (url.pathname === '/rest/v1/profiles') return response([{ id: owner, full_name: 'Người thử', role: 'pt' }]);
-    if (url.pathname === '/rest/v1/clients') return response([]);
-    if (url.pathname === '/rest/v1/food_catalog') return response(foods);
-    if (url.pathname === '/rest/v1/personal_tracker_states') {
-      if (request.method() === 'GET') return response(saved ? [saved] : []);
-      if (!saved && request.method() === 'POST') {
-        saved = { revision: 1, payload: request.postDataJSON().payload };
-        return response({ revision: saved.revision });
-      }
-      if (!saved) return response([]);
-      if (request.frame().page() === offlineWriter) return route.abort('internetdisconnected');
-      if (url.searchParams.get('revision') !== 'eq.' + saved.revision) return response([]);
-      saved = { revision: saved.revision + 1, payload: request.postDataJSON().payload };
-      return response({ revision: saved.revision });
-    }
-    return route.abort();
-  });
-
-  return {
-    current: () => saved?.payload,
-    blockWritesFrom: (page: Page | null) => { offlineWriter = page; },
-  };
-}
 
 const mealCard = (page: Page, name: string) =>
   page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
@@ -70,7 +21,7 @@ async function openNutrition(page: Page) {
 }
 
 test('dời và chia meal prep, ghi bữa thay và ghi bù qua một lần tải lại', async ({ page, context }) => {
-  const api = await mockNutrition(context);
+  const api = await mockTracker(context, { foods });
   const meal = (name: string) => mealCard(page, name);
   await openNutrition(page);
   await page.getByRole('button', { name: 'Dùng meal plan 3 bữa' }).click();
@@ -122,7 +73,7 @@ test('dời và chia meal prep, ghi bữa thay và ghi bù qua một lần tải
 });
 
 test('giữ bản nháp meal prep khi mất mạng và khi hai tab ghi khác nhau', async ({ page, context }) => {
-  const api = await mockNutrition(context);
+  const api = await mockTracker(context, { foods });
   await openNutrition(page);
   await page.getByRole('button', { name: 'Dùng meal plan 3 bữa' }).click();
   await expect.poll(() => api.current()?.schema_version).toBe(2);

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { derivePRsInSession } from '../../tracker/model/analytics';
 import { getWorkoutFallbackExercise } from '../model/workout-plans';
 import { getProgressionSuggestion } from '../model/workout-progression';
-import { getBestRepsByWeight } from '../model/workout-rep-history';
+import { findLastSessionSets, getBestRepsByWeight } from '../model/workout-rep-history';
 
 interface ExerciseCardProps {
   workoutExercise: WorkoutExercise;
@@ -20,7 +20,6 @@ export default function ExerciseCard({ workoutExercise, exercise }: ExerciseCard
   const addSet = useTrackerStore((s) => s.addSet);
   const loadPlannedSets = useTrackerStore((s) => s.loadPlannedSets);
   const applyProgressionSuggestion = useTrackerStore((s) => s.applyProgressionSuggestion);
-  const getLastSessionSets = useTrackerStore((s) => s.getLastSessionSets);
   const workoutHistory = useTrackerStore((s) => s.workoutHistory);
   const owner = useTrackerStore((s) => s.user.id);
   const setHistory = useTrackerStore((s) => s.setHistory);
@@ -31,8 +30,8 @@ export default function ExerciseCard({ workoutExercise, exercise }: ExerciseCard
   const [showExercisePicker, setShowExercisePicker] = useState(false);
 
   const lastSessionSets = useMemo(
-    () => getLastSessionSets(exercise.id, workoutExercise.id),
-    [exercise.id, workoutExercise.id, getLastSessionSets]
+    () => findLastSessionSets(exercise.id, owner, workoutHistory, setHistory, workoutExercises, workoutExercise.id),
+    [exercise.id, owner, workoutHistory, setHistory, workoutExercises, workoutExercise.id],
   );
   const bestRepsByWeight = useMemo(
     () => getBestRepsByWeight(exercise.id, owner, workoutHistory, setHistory, workoutExercises),
@@ -124,7 +123,7 @@ export default function ExerciseCard({ workoutExercise, exercise }: ExerciseCard
               applyProgressionSuggestion(workoutExercise.id);
               setInputRevision(revision => revision + 1);
             }}
-            className="rounded-lg bg-[var(--color-primary)] px-3 py-2 text-xs font-semibold text-black"
+            className="min-h-10 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-xs font-semibold text-black"
           >
             Áp dụng gợi ý
           </button>
@@ -146,7 +145,7 @@ export default function ExerciseCard({ workoutExercise, exercise }: ExerciseCard
             const isPrTarget = prIds.has(set.id);
             const key = set.is_extra ? set.id : `${set.id}:${inputRevision}`;
             return <SetRow key={key} workoutSet={set} prevPerf={prevForThisSet}
-              bestReps={bestRepsByWeight.get(set.weight)} isPr={isPrTarget} />;
+              bestRepsByWeight={bestRepsByWeight} isPr={isPrTarget} />;
          })}
       </div>
 

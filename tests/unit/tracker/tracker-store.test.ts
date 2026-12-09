@@ -192,6 +192,55 @@ describe('personal workout plans', () => {
     expect(get().activeSets.map(set => set.weight)).toEqual([30, 30, 30]);
   });
 
+  it('prefills a legacy substitution using the session exercise without mixing the original history', () => {
+    const slotId = 'we-push-1';
+    const slot = start(slotId);
+    record(50, 8);
+    save();
+
+    vi.setSystemTime(new Date('2026-12-08T06:00:00Z'));
+    start(slotId);
+    get().substituteWorkoutExercise(slotId, 'ex-bench');
+    record(35, 11);
+    const legacySessionId = get().activeSession!.id;
+    save();
+    useTrackerStore.setState(state => ({
+      setHistory: state.setHistory.map(set => set.session_id === legacySessionId
+        ? { ...set, exercise_id: undefined }
+        : set),
+    }));
+    expect(get().getLastSessionSets('ex-bench', slotId).map(set => [set.weight, set.reps]))
+      .toEqual(Array.from({ length: 4 }, () => [35, 11]));
+    expect(get().getLastSessionSets(slot.exercise_id, slotId).map(set => [set.weight, set.reps]))
+      .toEqual(Array.from({ length: 4 }, () => [50, 8]));
+    reloadTracker();
+    start(slotId);
+    get().substituteWorkoutExercise(slotId, 'ex-bench');
+    expect(get().activeSets.map(set => [set.weight, set.reps]))
+      .toEqual(Array.from({ length: 4 }, () => [35, 11]));
+  });
+
+  it('prefers the requested slot within the latest completed workout of the exercise', () => {
+    const slot = start('we-push-1');
+    const repeated = { ...slot, id: 'repeated-slot', order_index: 10 };
+    useTrackerStore.setState(state => ({ workoutExercises: [...state.workoutExercises, repeated] }));
+    get().loadPlannedSets(repeated);
+    record(50, 8);
+    const repeatedSet = get().activeSets.find(set => set.workout_exercise_id === repeated.id)!;
+    get().uncompleteSet(repeatedSet.id);
+    get().updateSet(repeatedSet.id, 52.5, 7);
+    get().completeSet(repeatedSet.id);
+    save();
+
+    expect(get().getLastSessionSets(slot.exercise_id, repeated.id)[0]?.weight).toBe(52.5);
+    expect(get().getLastSessionSets(slot.exercise_id, slot.id)[0]?.weight).toBe(50);
+    vi.setSystemTime(new Date('2026-12-08T06:00:00Z'));
+    start(slot.id);
+    record(55, 6);
+    save();
+    expect(get().getLastSessionSets(slot.exercise_id, repeated.id)[0]?.weight).toBe(55);
+  });
+
   it('saves, copies, uses and clears a fallback without changing the original exercise (KH8)', () => {
     const slotId = 'we-push-1';
     const fallbackId = 'ex-pec-deck';
