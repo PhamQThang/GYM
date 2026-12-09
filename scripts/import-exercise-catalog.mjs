@@ -4,7 +4,7 @@ import { log } from 'node:console';
 
 const revision = '1932bd844ae839ec2d9bcdc95be43f49636ee0d4';
 const source = `https://raw.githubusercontent.com/yuhonas/free-exercise-db/${revision}/dist/exercises.json`;
-const outputDirectory = new URL('../src/lib/data/', import.meta.url);
+const outputDirectory = new URL('../src/features/workout/data/', import.meta.url);
 const categories = new Set(['strength', 'powerlifting', 'olympic weightlifting']);
 
 // Equivalent entries already have stable IDs in the tracker.

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '../../../lib/database.types';
+import type { Database } from '../../../shared/api/database.types';
 import { createInvitationService } from './invitation-service';
 
 function clientFixture() {

@@ -68,7 +68,7 @@ exec(
     }
 
     writeFileSync(
-      path.join(projectRoot, 'src/lib/database.types.ts'),
+      path.join(projectRoot, 'src/shared/api/database.types.ts'),
       stdout,
       'utf8'
     );

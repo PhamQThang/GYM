@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '../../lib/database.types';
+import type { Database } from '../../shared/api/database.types';
 import type { AuthService } from './auth-types';
 
 function cleanAuthCallbackUrl() {
@@ -98,6 +98,6 @@ export function createAuthService(client: SupabaseClient<Database>): AuthService
 }
 
 export async function loadAuthService(): Promise<AuthService> {
-  const { supabase } = await import('../../lib/supabase');
+  const { supabase } = await import('../../shared/api/supabase');
   return createAuthService(supabase);
 }

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '../../../lib/database.types';
+import type { Database } from '../../../shared/api/database.types';
 
 export type InviteCandidate = { id: string; full_name: string; email: string | null };
 export type PendingInvitation = { id: string; client_id: string; expires_at: string };
@@ -40,6 +40,6 @@ export function createInvitationService(client: SupabaseClient<Database>) {
 }
 
 export async function loadInvitationService() {
-  const { supabase } = await import('../../../lib/supabase');
+  const { supabase } = await import('../../../shared/api/supabase');
   return createInvitationService(supabase);
 }

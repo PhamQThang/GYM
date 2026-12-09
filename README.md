@@ -23,13 +23,16 @@ A personal gym, workout, nutrition, and progress tracking dashboard designed for
 - **TypeScript** (Strict Type Safety)
 - **Vite** (Build Tooling & Dev Server)
 - **Tailwind CSS** (Utility-first Styling & Theming)
-- **Zustand** (Predictable Global Global State)
+- **Zustand** (in-memory tracker editor)
+- **TanStack Query** (Supabase reads, caching, and mutations)
 - **React Router** (URL-driven Navigation)
 - **Recharts** (Data Visualization)
 
-## Implementation Details & Resolved Decisions
+## Architecture
 
-- **State Management (Zustand)**: We actively opted for Zustand over multiple React Contexts (User, Workout, Timer). High-frequency state layers (like the active Rest Timer) mandate minimal re-renders, making Zustand critical for performance and fast in-gym interactions.
+- `src/app` wires the router, authentication, and query provider. `src/features` groups screens, state, and tests by feature. `src/shared` contains reusable UI, route definitions, and the Supabase client.
+- The tracker API reads and writes one Supabase snapshot per verified account. TanStack Query caches the confirmed snapshot by account and updates it after the write succeeds.
+- Zustand composes the workout, nutrition, and weight editor state. The tracker sync model debounces edits, preserves unsent drafts in the current browser tab, and uses the Supabase revision to detect conflicts.
 - **Data Derivation**: PRs, volume analytics, and weekly progress are dynamically derived from raw interaction metrics rather than being stored as redundant, brittle flags (`is_pr`). This ensures historical datasets can safely adapt to future algorithm upgrades.
 - **Soft Deletion & Idempotency**: Data structures support soft-deletion (e.g. for routines or food items) to perfectly preserve deeply nested historical timeline records (Workout Sets or Consumed Meals) safely without orphaned references.
 - **Routing & Chart Performance**: Incorporating robust code-splitting capabilities via React's `lazy` APIs and `Suspense`; large visualization architectures (Recharts) are isolated on load, vastly improving initially-painted interactive latency.
@@ -58,49 +61,19 @@ The supported runtime range is declared in `package.json`; npm and
    npm run build # Build the production application
    ```
 
-## Known Limitations
+## Supabase tracker
 
-- The web app uses Supabase for PT/client sign-in, verified invitations, assigned-program views and workout history. Learners can start a workout from an assigned day or log one without a program.
-- Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the Vercel environment for the deployment. A legacy Supabase project can use `VITE_SUPABASE_ANON_KEY` in place of the publishable key. The Vercel build stops if either required setting is absent.
-- Learners can view their assigned program, exercise catalog and nutrition records. Workout and weight logging write to Supabase. Editing programs and logging meals in the learner portal are pending.
-- Features like social progress sharing or server-managed routine discovering are out-of-scope for the early phase MVP.
-
-## Local data and P0 development
-
-- Persistence is version 4. Hydration migrates versions 0–3 while preserving existing
-  catalog customization flags. Reset clears the active workout and rest timer.
-- JSON backups include foods, workout drafts and timer state. Imports validate
-  references, ownership, dates and numeric values and cannot replace store actions.
-  Legacy v1 backups missing foods recover the seed catalog and retain meal snapshots;
-  custom food definitions absent from the original export cannot be reconstructed.
-  Missing legacy catalog metadata is recovered conservatively with a warning.
-- Migration 003 hardens profile and program permissions. Migration 004 adds verified invitations and keeps existing account links.
-- Apply migration 005 after 004 on any Supabase project serving cloud workout logging. It adds the RPC that saves a workout and its sets in one transaction.
-- CI includes PostgreSQL permission regression tests using minimal Auth/Storage
-  stubs. These do not replace Supabase Auth, API and storage integration tests.
-
-To test the online app against a disposable Supabase stack on Windows, start Docker and run:
-
-```powershell
-powershell -NoProfile -File scripts/start-local-auth.ps1
-```
-
-Add `-SmokeTest` to verify invitation acceptance, account isolation and workout persistence across sessions with disposable accounts.
-The script uses a loopback API and applies the repository migrations to its local stack.
-The account overview reads the assigned program, workout history summary, nutrition
-targets, latest weight, active package and upcoming PT session from Supabase.
+- Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` for development and in Vercel for deployment. A project using legacy keys can set `VITE_SUPABASE_ANON_KEY`.
+- The personal tracker uses the existing `personal_tracker_states` table from migration 006. After sign-in, it synchronizes plans, workout history and drafts, custom exercises, nutrition, water, weight, and settings for the verified account.
+- To bring over older data on the same browser and site address, open **Cài đặt** and select **Nhập dữ liệu cũ từ trình duyệt**. You can also restore an exported JSON backup. Both actions ask before replacing the account's tracker data.
+- To verify an edit has reached Supabase, check for **Đã đồng bộ Supabase** at the top of the tracker. The browser holds unsent edits in the current tab so you can retry or export them after a conflict.
 
 For Google sign-in on hosted Supabase, create a Google OAuth Web client. Add the
 hosted Supabase `/auth/v1/callback` URL as a Google authorized redirect URI.
 Enable Google in Supabase Auth and enter the OAuth client ID and secret there.
 Add `http://127.0.0.1:3002/auth/callback` to the Supabase redirect allowlist for
 the local web app connected to the hosted database. Add the equivalent URL for
-any deployed app. The **Tiếp tục với Google** button opens Google's account
-chooser. When started from the invitation page, Google sign-in returns learners
-to that invitation in the same tab to confirm acceptance.
-
-See [P0 implementation report](docs/P0_IMPLEMENTATION_REPORT.md) and
-[database audit](docs/P0_DATABASE_AUDIT.md) for validation and remaining work.
+any deployed app. The **Tiếp tục với Google** button opens Google's account chooser.
 
 ## Roadmap
 

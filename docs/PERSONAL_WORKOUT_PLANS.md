@@ -50,24 +50,15 @@ Màn **Tập Luyện → Lịch Trình** quản lý giáo án của người t�
 | KH8 | Chọn, đổi và bỏ bài dự phòng từ Lịch Trình. Bắt đầu buổi, bấm đổi một lần để dùng bài đã đặt sẵn, giữ số hiệp và khoảng rep. Tải lại vẫn thấy bài thực tế. Sau khi ghi hiệp, Lịch Sử hiển thị tên bài đã thực hiện. Hộp chọn giữ kích thước khi đổi nhóm và khi tìm kiếm không có kết quả. |
 | KH9 | Hiển thị tên tiếng Anh của bài có sẵn trên dữ liệu mới, dữ liệu đã lưu và bản sao lưu cũ. Tìm `bench press` hoặc `day nguc ngang` đều thấy Barbell Bench Press. Kiểm tra nhóm cơ và điều hướng vẫn dùng tiếng Việt, lịch sử và PR giữ đúng mã bài. |
 | KH10 | Tracker mới và tracker đã lưu đều có danh mục mở rộng. Lọc theo nhóm, tìm một bài nhập rồi thêm vào ngày tập và tải lại. Có thể chọn bài nhập làm bài thay thế. Kiểm tra bản sao lưu cũ, mã bài mẫu, dữ liệu tùy chỉnh và hộp chọn ở màn hẹp. |
-| KH11 | Tải danh mục bài hệ thống lên Supabase. Demo đọc và lưu dữ liệu riêng của tài khoản đã xác minh. Khi lưu từ demo, tải lại vẫn thấy dữ liệu mới. Tài khoản khác và khách không truy cập được dữ liệu riêng. |
+| KH11 | Tracker đọc và lưu dữ liệu của tài khoản đã xác minh trên Supabase. Tải lại vẫn thấy dữ liệu đã đồng bộ. Tài khoản khác và khách không truy cập được dữ liệu riêng. |
 | KH12 | Lần đầu xác thực tài khoản chưa có bản tracker, app tự tạo bản trống và mở Tổng Quan. Thư viện hệ thống có sẵn. Giáo án, lịch sử, dữ liệu dinh dưỡng đã ghi, cân nặng và mục tiêu bắt đầu trống. Đăng nhập lại dùng bản đã có. Hai phiên cùng mở lần đầu dùng một bản ghi. |
-| KH13 | Tài khoản đã có tracker cá nhân mở được bản demo riêng tại `/demo`. Bản demo khởi tạo trống và lưu theo cùng tài khoản, với thư viện bài tập có sẵn. Có thể chuyển qua lại giữa hai bộ dữ liệu. Các chỉnh sửa trong demo chỉ cập nhật bản demo. |
+| KH13 | Người dùng có bản tracker cũ trong trình duyệt có thể nhập lịch sử và thiết lập vào tài khoản đã đăng nhập. App yêu cầu xác nhận trước khi thay dữ liệu tài khoản. |
 
-## Demo cá nhân trên Supabase
+## Tracker cá nhân trên Supabase
 
-- Danh mục hệ thống dùng các mã UUID cố định ở bảng `exercises`. Tracker cá nhân lưu đầy đủ bản JSON trong `personal_tracker_states`, gắn với mã tài khoản Auth. Bản JSON giữ các mã và quan hệ của tracker để có thể mở lại giáo án và nhật ký đã lưu.
-- Chế độ demo yêu cầu đăng nhập. Tài khoản mới có danh mục hệ thống và khung bữa ăn để nhập nhật ký. Giáo án, buổi tập, nhật ký ăn uống, cân nặng và mục tiêu bắt đầu trống. Cài Đặt hỗ trợ nhập bản sao JSON khi người dùng chủ động muốn khôi phục.
-- Mở `/demo` để dùng bản demo riêng ngay cả khi tài khoản đã có dữ liệu cá nhân. Bản demo đi vào bảng `personal_tracker_demo_states`, với cùng quyền sở hữu và kiểm tra phiên bản. Thanh đồng bộ cho phép chuyển giữa demo và tracker cá nhân.
-- Bản ghi cloud có số phiên bản. Khi hai máy cùng sửa, demo giữ bản chỉnh sửa trên máy và báo nếu bản cloud đã đổi. Có thể tải bản sao JSON đang chỉnh trước khi nạp lại bản cloud.
-- Chạy mode demo riêng trên cổng đã cấu hình cho Supabase Auth.
-
-```powershell
-$env:VITE_PERSONAL_TRACKER_CLOUD = 'true'
-pnpm.cmd run dev --host 127.0.0.1 --port 3002 --strictPort
-```
-
-- Chạy `supabase/006_personal_tracker_state.sql` trước `supabase/007_personal_tracker_demo.sql`. Lệnh `node scripts/generate-supabase-exercise-seed.mjs <tep.sql>` tạo SQL cho migration 006 và danh mục. Có thể chạy lại để bổ sung các mã còn thiếu.
+- Tracker dùng bảng `personal_tracker_states` từ migration 006. Bản JSON giữ các mã và quan hệ của giáo án và nhật ký.
+- Tài khoản mới có thư viện hệ thống và khung bữa ăn. Trong **Cài đặt**, có thể nhập bản sao JSON hoặc dữ liệu local cũ trên cùng trình duyệt và địa chỉ web.
+- Bản ghi Supabase có số phiên bản. Khi hai máy cùng sửa, tracker giữ bản chưa đồng bộ trong phiên trình duyệt và báo nếu bản Supabase đã đổi. Người dùng có thể xuất bản đang chỉnh trước khi tải bản Supabase.
 
 ## Kết quả kiểm thử
 
@@ -80,5 +71,6 @@ pnpm.cmd run dev --host 127.0.0.1 --port 3002 --strictPort
 - Trên Brave, lọc **Ngực** và tìm `incline dumbbell press ta don` ra đúng bài. **Xem thêm** tăng từ 24 lên 48 bài và ô tìm giữ vị trí khi danh sách còn một kết quả. Ở viewport rộng 400 px, hộp chọn giữ kích thước với danh sách dài, một kết quả và trạng thái rỗng. Bài mới vẫn có trong lịch sau khi tải lại và dùng được qua nút **Máy bận?**.
 - KH11 chạy kiểm thử SQL với hai tài khoản giả lập. Tài khoản khác và khách bị chặn, phiên ghi cũ không thay được bản mới. Đã chạy migration và nhập danh mục trên dự án GYM, đối chiếu 653 bài hệ thống và xác nhận API từ chối truy cập ẩn danh vào bảng tracker cá nhân.
 - KH12 được kiểm tra trên Brave với một tài khoản thử chưa có tracker. Tổng Quan mở với trạng thái trống. Sau khi ghi cân nặng thử và tải lại, app hiển thị bản ghi vừa lưu. Test repository kiểm tra việc giữ bản ghi đã có và xử lý hai lần khởi tạo đồng thời.
-- KH13 được kiểm tra trên dự án Supabase GYM. Demo hiển thị trạng thái đã đồng bộ, chưa có giáo án, 0 buổi trong Lịch Sử và 653 bài trong Thư Viện. Kiểm thử SQL với hai tài khoản xác nhận dữ liệu demo tách riêng, tài khoản khác và khách không truy cập được.
-- `pnpm test` đạt 195 bài test. `pnpm run typecheck`, `pnpm lint` và `pnpm run build` đều đạt.
+- Bản demo cũ đã được kiểm thử trên dự án Supabase GYM. Lần kiểm thử đó dùng bảng demo riêng và hai tài khoản.
+- KH13 được kiểm tra trên Chrome với API giả lập. Sau khi nhập bản local, tải lại từ API vẫn thấy thông tin hồ sơ và buổi tập đã lưu. Bản local gốc vẫn có thể dùng để khôi phục.
+- `npm test` đạt 197 bài test. Lint, typecheck và build Vercel đều đạt.

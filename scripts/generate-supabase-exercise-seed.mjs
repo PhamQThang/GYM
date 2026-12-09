@@ -3,12 +3,12 @@ import { Buffer } from 'node:buffer';
 import { readFile, writeFile } from 'node:fs/promises';
 import { URL } from 'node:url';
 import { argv } from 'node:process';
-import { SEED_EXERCISE_NAMES } from '../src/lib/exercise-names.ts';
+import { SEED_EXERCISE_NAMES } from '../src/features/workout/model/exercise-names.ts';
 
 const output = argv[2];
 if (!output) throw new Error('Usage: node scripts/generate-supabase-exercise-seed.mjs <output.sql>');
 
-const imported = JSON.parse(await readFile(new URL('../src/lib/data/free-exercise-db.json', import.meta.url), 'utf8'));
+const imported = JSON.parse(await readFile(new URL('../src/features/workout/data/free-exercise-db.json', import.meta.url), 'utf8'));
 const migration = await readFile(new URL('../supabase/006_personal_tracker_state.sql', import.meta.url), 'utf8');
 const namespace = Buffer.from('a38a60db096643bc9b6025cc6a45cc172', 'hex');
 
