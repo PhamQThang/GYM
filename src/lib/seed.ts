@@ -1,23 +1,36 @@
 import { Exercise, WorkoutProgram, WorkoutDay, WorkoutExercise, Food, MealTemplate, Meal, MealItem, WeightLog } from './types';
+import { SEED_EXERCISE_NAMES } from './exercise-names';
+import importedExercises from './data/free-exercise-db.json';
 
 // ==========================================
 // SEEDED EXERCISES
 // ==========================================
-export const SEED_EXERCISES: Exercise[] = [
-  { is_system: true, is_modified: false, id: 'ex-bench', name: 'Đẩy Ngực Ngang Tạ Đòn', primary_muscle: 'Ngực Giữa', secondary_muscles: ['Vai Trước', 'Tay Sau'], type: 'Barbell' },
-  { is_system: true, is_modified: false, id: 'ex-incline-smith', name: 'Đẩy Ngực Dốc Lên (Máy Smith)', primary_muscle: 'Ngực Trên', secondary_muscles: ['Vai Trước'], type: 'Machine' },
-  { is_system: true, is_modified: false, id: 'ex-pec-deck', name: 'Ép Ngực Máy', primary_muscle: 'Ngực Trong', secondary_muscles: [], type: 'Machine' },
-  { is_system: true, is_modified: false, id: 'ex-lat-pulldown', name: 'Kéo Xô Rộng Tay', primary_muscle: 'Xô', secondary_muscles: ['Bắp Tay Trước'], type: 'Cable' },
-  { is_system: true, is_modified: false, id: 'ex-cable-row', name: 'Ngồi Kéo Cáp Tập Lưng', primary_muscle: 'Lưng Giữa', secondary_muscles: ['Cầu Vai', 'Xô'], type: 'Cable' },
-  { is_system: true, is_modified: false, id: 'ex-cable-curl', name: 'Cuốn Cáp Cầm Ngửa', primary_muscle: 'Bắp Tay Trước', secondary_muscles: ['Cẳng Tay'], type: 'Cable' },
-  { is_system: true, is_modified: false, id: 'ex-tri-ext', name: 'Kéo Cáp Qua Đầu', primary_muscle: 'Tay Sau', secondary_muscles: [], type: 'Cable' },
-  { is_system: true, is_modified: false, id: 'ex-squat', name: 'Gánh Tạ (Squat)', primary_muscle: 'Đùi Trước', secondary_muscles: ['Mông', 'Lưng Dưới'], type: 'Barbell' },
-  { is_system: true, is_modified: false, id: 'ex-leg-press', name: 'Máy Đạp Đùi (Leg Press)', primary_muscle: 'Đùi Trước', secondary_muscles: ['Mông'], type: 'Machine' },
-  { is_system: true, is_modified: false, id: 'ex-leg-curl', name: 'Ngồi Cuốn Đùi Sau', primary_muscle: 'Đùi Sau', secondary_muscles: [], type: 'Machine' },
-  { is_system: true, is_modified: false, id: 'ex-rdl', name: 'Romanian Deadlift (RDL)', primary_muscle: 'Đùi Sau', secondary_muscles: ['Mông', 'Lưng Dưới'], type: 'Barbell' },
-  { is_system: true, is_modified: false, id: 'ex-ohp', name: 'Đẩy Tạ Đơn Qua Đầu', primary_muscle: 'Vai Trước', secondary_muscles: ['Tay Sau'], type: 'Dumbbell' },
-  { is_system: true, is_modified: false, id: 'ex-lat-raise', name: 'Kéo Cáp Dang Vai', primary_muscle: 'Vai Giữa', secondary_muscles: [], type: 'Cable' },
-  { is_system: true, is_modified: false, id: 'ex-calf-raise', name: 'Nhón Gót (Calf Raise)', primary_muscle: 'Bắp Chân', secondary_muscles: [], type: 'Machine' },
+const seedExercises: (Omit<Exercise, 'id' | 'name' | 'is_system' | 'is_modified'> & { id: keyof typeof SEED_EXERCISE_NAMES })[] = [
+  { id: 'ex-bench', primary_muscle: 'Ngực Giữa', secondary_muscles: ['Vai Trước', 'Tay Sau'], type: 'Barbell' },
+  { id: 'ex-incline-smith', primary_muscle: 'Ngực Trên', secondary_muscles: ['Vai Trước'], type: 'Machine' },
+  { id: 'ex-pec-deck', primary_muscle: 'Ngực Trong', secondary_muscles: [], type: 'Machine' },
+  { id: 'ex-lat-pulldown', primary_muscle: 'Xô', secondary_muscles: ['Bắp Tay Trước'], type: 'Cable' },
+  { id: 'ex-cable-row', primary_muscle: 'Lưng Giữa', secondary_muscles: ['Cầu Vai', 'Xô'], type: 'Cable' },
+  { id: 'ex-cable-curl', primary_muscle: 'Bắp Tay Trước', secondary_muscles: ['Cẳng Tay'], type: 'Cable' },
+  { id: 'ex-tri-ext', primary_muscle: 'Tay Sau', secondary_muscles: [], type: 'Cable' },
+  { id: 'ex-squat', primary_muscle: 'Đùi Trước', secondary_muscles: ['Mông', 'Lưng Dưới'], type: 'Barbell' },
+  { id: 'ex-leg-press', primary_muscle: 'Đùi Trước', secondary_muscles: ['Mông'], type: 'Machine' },
+  { id: 'ex-leg-curl', primary_muscle: 'Đùi Sau', secondary_muscles: [], type: 'Machine' },
+  { id: 'ex-rdl', primary_muscle: 'Đùi Sau', secondary_muscles: ['Mông', 'Lưng Dưới'], type: 'Barbell' },
+  { id: 'ex-ohp', primary_muscle: 'Vai Trước', secondary_muscles: ['Tay Sau'], type: 'Dumbbell' },
+  { id: 'ex-lat-raise', primary_muscle: 'Vai Giữa', secondary_muscles: [], type: 'Cable' },
+  { id: 'ex-calf-raise', primary_muscle: 'Bắp Chân', secondary_muscles: [], type: 'Machine' },
+];
+
+export const SEED_EXERCISES: Exercise[] = seedExercises.map(exercise => ({
+  ...exercise, name: SEED_EXERCISE_NAMES[exercise.id].english, is_system: true, is_modified: false,
+}));
+
+export const EXERCISE_CATALOG: Exercise[] = [
+  ...SEED_EXERCISES,
+  ...importedExercises.map(exercise => ({
+    ...exercise, type: exercise.equipment ?? 'Sức mạnh', is_system: true, is_modified: false,
+  })),
 ];
 
 // ==========================================

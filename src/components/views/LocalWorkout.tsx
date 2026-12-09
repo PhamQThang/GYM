@@ -8,6 +8,7 @@ import LocalProgramEditor from './workout/LocalProgramEditor';
 import ExerciseLibrary from './workout/ExerciseLibrary';
 import { WorkoutPage } from './workout/WorkoutPage';
 import { ROUTES } from '../../lib/navigation';
+import { getActiveWorkoutProgram, getProgramDays, getSessionExerciseId, getSuggestedWorkoutDays } from '../../lib/workout-plans';
 import { useState } from 'react';
 
 export default function LocalWorkout() {
@@ -22,6 +23,12 @@ export default function LocalWorkout() {
   const showSummary = searchParams.get('summary') === '1';
 
   const workoutDays = useAppStore((s) => s.workoutDays);
+  const programs = useAppStore((s) => s.programs);
+  const activeProgramId = useAppStore((s) => s.activeProgramId);
+  const user = useAppStore((s) => s.user);
+  const workoutHistory = useAppStore((s) => s.workoutHistory);
+  const setHistory = useAppStore((s) => s.setHistory);
+  const workoutScheduleOverrides = useAppStore((s) => s.workoutScheduleOverrides);
   const activeSession = useAppStore((s) => s.activeSession);
   const startWorkout = useAppStore((s) => s.startWorkout);
   const endWorkout = useAppStore((s) => s.endWorkout);
@@ -53,10 +60,17 @@ export default function LocalWorkout() {
   }
 
   if (!activeSession) {
+    const program = getActiveWorkoutProgram(programs, activeProgramId);
+    const suggested = getSuggestedWorkoutDays(program, {
+      user, workoutDays, workoutExercises, workoutScheduleOverrides, workoutHistory, setHistory,
+    });
     return <Workout>
-      {subTab === 'active' && <WorkoutStart workoutDays={workoutDays}
+      {subTab === 'active' && <WorkoutStart workoutDays={getProgramDays(workoutDays, program?.id)}
+        scheduleMode={program?.schedule_mode ?? 'weekly'} suggestedDays={new Set(suggested.map(day => day.id))}
         exerciseCount={dayId => workoutExercises.filter(we => we.workout_day_id === dayId && we.is_active !== false).length}
-        onStart={startWorkout} onOpenProgram={() => navigate(ROUTES.workoutProgram)} />}
+        onStart={startWorkout} onOpenProgram={() => navigate(ROUTES.workoutProgram)}
+        empty={<button type="button" onClick={() => navigate(ROUTES.workoutProgram)}
+          className="rounded-lg border border-[var(--color-border)] px-4 py-2">Mở Lịch Trình để tạo ngày tập</button>} />}
       {subTab === 'program' && <LocalProgramEditor />}
       {subTab === 'library' && <ExerciseLibrary exercises={exercises} onAdd={addCustomExercise} onHide={hideExercise} />}
     </Workout>;
@@ -71,7 +85,8 @@ export default function LocalWorkout() {
 
   return (
     <WorkoutPage>
-      <ActiveWorkoutHeader workoutDay={activeDay} onFinish={handleFinishRequest} />
+      <ActiveWorkoutHeader workoutDay={activeDay} workoutName={activeSession.workout_day_name}
+        programPhase={programs.find(program => program.id === activeDay?.program_id)?.phase} onFinish={handleFinishRequest} />
 
       {showConfirmEnd && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -100,7 +115,7 @@ export default function LocalWorkout() {
 
       <div className="max-w-4xl mx-auto space-y-8">
         {sessionExercises.map((we, index) => {
-          const ex = exercises.find(e => e.id === we.exercise_id);
+          const ex = exercises.find(e => e.id === getSessionExerciseId(activeSession, we));
           if (!ex) return null;
           return (
              <div key={we.id} className="relative">
@@ -108,7 +123,7 @@ export default function LocalWorkout() {
                 <div className="absolute -left-8 top-6 w-5 h-5 rounded-full bg-[var(--color-panel-bg)] border-2 border-[var(--color-border)] z-10 hidden lg:flex items-center justify-center text-[8px] font-bold text-[var(--color-text-muted)]">
                   {index + 1}
                 </div>
-                <ExerciseCard workoutExercise={we} exercise={ex} />
+                <ExerciseCard key={ex.id} workoutExercise={we} exercise={ex} />
              </div>
           );
         })}

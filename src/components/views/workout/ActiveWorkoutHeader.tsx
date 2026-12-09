@@ -3,7 +3,9 @@ import { useRestTimer } from '../../../lib/useRestTimer';
 import { WorkoutDay } from '../../../lib/types';
 import { useAppStore } from '../../../lib/store';
 
-export default function ActiveWorkoutHeader({ workoutDay, onFinish }: { workoutDay: WorkoutDay | undefined, onFinish: () => void }) {
+export default function ActiveWorkoutHeader({ workoutDay, workoutName, programPhase, onFinish }: {
+  workoutDay: WorkoutDay | undefined; workoutName?: string; programPhase?: string; onFinish: () => void;
+}) {
   const { remaining, active: restTimerActive } = useRestTimer();
   const soundEnabled = useAppStore(state => state.user.soundEnabled ?? true);
   const updateUser = useAppStore(state => state.updateUser);
@@ -17,12 +19,13 @@ export default function ActiveWorkoutHeader({ workoutDay, onFinish }: { workoutD
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--color-primary)] mb-2">
             <span className="w-1.5 h-1.5 bg-[var(--color-primary)] rounded-full animate-pulse"></span>
-            ĐANG GHI NHẬN <span className="text-[var(--color-text-muted)]">• GIAI ĐOẠN: PHÌ ĐẠI CƠ 2</span>
+            ĐANG GHI NHẬN {programPhase && <span className="text-[var(--color-text-muted)]">• {programPhase}</span>}
           </div>
-          <h2 className="text-3xl font-bold mb-2">{workoutDay?.name ?? 'Buổi Tập'}</h2>
+          <h2 className="text-3xl font-bold mb-2">{workoutName ?? workoutDay?.name ?? 'Buổi Tập'}</h2>
           <p className="text-sm text-[var(--color-text-muted)] max-w-xl">
             Trọng Tâm: {workoutDay?.focus ?? '—'}
           </p>
+          {workoutDay?.notes && <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-muted)]">{workoutDay.notes}</p>}
         </div>
         
         <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">

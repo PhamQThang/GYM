@@ -22,6 +22,7 @@ type OverviewProps = {
   weightLogs: WeightLog[];
   startWeight: number | null;
   todayDay: Pick<WorkoutDay, 'name' | 'focus'> | null;
+  workoutHeading?: string;
   todayExerciseDefs: { we: Pick<WorkoutExercise, 'id' | 'planned_sets' | 'rest_seconds' | 'rep_range_min' | 'rep_range_max'>;
     exercise: Pick<Exercise, 'id' | 'name' | 'primary_muscle' | 'type'> | undefined }[];
   prMap?: Map<string, { bestSet: { weight: number; reps: number } }>;
@@ -35,13 +36,14 @@ type OverviewProps = {
   nutritionActionLabel?: string;
   onOpenWorkout: () => void;
   workoutActionLabel?: string;
+  workoutEmptyTitle?: string;
   workoutDetails?: { label: string; value: string }[];
 };
 
 export default function Overview({
-  user, programPhase, weightLogs, startWeight: startingWeight, todayDay, todayExerciseDefs, prMap,
+  user, programPhase, weightLogs, startWeight: startingWeight, todayDay, workoutHeading, todayExerciseDefs, prMap,
   todayMacros, adherence, mealCalories = [], consumedMealCount = 0, onLogWeight, onOpenNutrition,
-  onOpenWorkout, workoutActionLabel, workoutDetails, nutritionActionLabel, cloudWeightRange,
+  onOpenWorkout, workoutActionLabel, workoutEmptyTitle, workoutDetails, nutritionActionLabel, cloudWeightRange,
 }: OverviewProps) {
   const [showWeightModal, setShowWeightModal] = useState(false);
   const todayDateLabel = formatTodayVietnamese();
@@ -246,7 +248,7 @@ export default function Overview({
               <div className="text-xs font-semibold text-[var(--color-primary)] mt-1">
                 {adherence.remaining !== null ? `${adherence.remaining.toLocaleString()} KCAL CÒN LẠI` : hasNutritionTarget ? 'Chưa ghi bữa ăn hôm nay' : 'Chưa đặt mục tiêu calo'}
               </div>
-              {onOpenNutrition && !nutritionActionLabel && <p className="text-xs text-[var(--color-text-muted)] mt-1 leading-snug">Thặng dư năng lượng</p>}
+              {hasNutritionTarget && onOpenNutrition && !nutritionActionLabel && <p className="text-xs text-[var(--color-text-muted)] mt-1 leading-snug">Thặng dư năng lượng</p>}
             </div>
           </div>
           <div className="mt-6 flex justify-between text-xs">
@@ -270,7 +272,7 @@ export default function Overview({
           <CardHeader>
             <div>
               <CardTitle>NGÀY HIỆN TẠI</CardTitle>
-              <h4 className="text-xl font-semibold mt-1">Buổi Tập Hôm Nay</h4>
+              <h4 className="text-xl font-semibold mt-1">{workoutHeading ?? 'Buổi Tập Hôm Nay'}</h4>
             </div>
             <div className={`bg-[var(--color-card-bg)] border border-[var(--color-border)] px-2 py-1 rounded text-xs font-semibold tracking-widest uppercase ${hasExercisesToday ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'}`}>
               {hasExercisesToday ? 'SẴN SÀNG' : workoutActionLabel ? (todayDay ? 'ĐÃ LÊN LỊCH' : 'CHƯA CÓ LỊCH') : 'NGHỈ'}
@@ -295,7 +297,7 @@ export default function Overview({
               </>
             ) : (
               <>
-                <h3 className="text-2xl font-bold leading-tight text-[var(--color-text-muted)]">{workoutActionLabel ? 'Chưa có lịch PT' : 'Ngày Nghỉ'}</h3>
+                <h3 className="text-2xl font-bold leading-tight text-[var(--color-text-muted)]">{workoutEmptyTitle ?? (workoutActionLabel ? 'Chưa có lịch PT' : 'Ngày Nghỉ')}</h3>
                 <p className="text-xs text-[var(--color-text-muted)] mt-3">Không có lịch tập cho hôm nay</p>
               </>
             )}
@@ -311,7 +313,7 @@ export default function Overview({
               }`}
             >
               <Play className={`w-4 h-4 ${canOpenWorkout ? 'fill-black' : ''}`} />
-              {workoutActionLabel ? 'Ghi buổi tập hôm nay' : hasExercisesToday ? 'Bắt Đầu' : 'Không Có Lịch'}
+              {workoutActionLabel ?? (hasExercisesToday ? 'Bắt Đầu' : 'Không Có Lịch')}
             </button>
           </div>
         </Card>

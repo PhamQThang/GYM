@@ -1,19 +1,294 @@
+import { useState } from 'react';
+import { Card } from '../../ui/Card';
 import { useAppStore } from '../../../lib/store';
+import type { WorkoutDay, WorkoutDayFields, WorkoutProgram } from '../../../lib/types';
+import { getActiveWorkoutProgram, getProgramDays, shouldArchiveWorkoutProgram, WORKOUT_WEEKDAYS } from '../../../lib/workout-plans';
+import { toLocalDateKey } from '../../../lib/analytics';
 import ProgramEditor from './ProgramEditor';
 
+const secondaryButton = 'rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold hover:bg-[var(--color-card-hover)] disabled:opacity-40';
+const primaryButton = 'rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-semibold text-black disabled:opacity-40';
+const field = 'w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-app-bg)] px-3 py-2 text-sm';
+
 export default function LocalProgramEditor() {
-  const program = useAppStore(state => state.programs[0]);
+  const programs = useAppStore(state => state.programs);
+  const activeProgramId = useAppStore(state => state.activeProgramId);
   const workoutDays = useAppStore(state => state.workoutDays);
   const workoutExercises = useAppStore(state => state.workoutExercises);
+  const workoutHistory = useAppStore(state => state.workoutHistory);
+  const activeSession = useAppStore(state => state.activeSession);
   const exercises = useAppStore(state => state.exercises);
-  const addWorkoutDay = useAppStore(state => state.addWorkoutDay);
+  const createProgram = useAppStore(state => state.createWorkoutProgram);
+  const renameProgram = useAppStore(state => state.renameWorkoutProgram);
+  const selectProgram = useAppStore(state => state.selectWorkoutProgram);
+  const removeProgram = useAppStore(state => state.removeWorkoutProgram);
+  const restoreProgram = useAppStore(state => state.restoreWorkoutProgram);
+  const addDay = useAppStore(state => state.addWorkoutDay);
+  const archiveDay = useAppStore(state => state.setWorkoutDayArchived);
   const addExerciseToDay = useAppStore(state => state.addExerciseToDay);
   const removeExercise = useAppStore(state => state.removeExerciseFromDay);
   const updateExercise = useAppStore(state => state.updateWorkoutExercise);
   const reorder = useAppStore(state => state.reorderExercises);
-  return <ProgramEditor {...{ program, workoutDays, workoutExercises, exercises }} actions={{
-    addDay: () => addWorkoutDay('Ngày Tập Mới', 'Tổng Hợp'),
-    addExercise: (dayId, exerciseId) => addExerciseToDay(dayId, { exercise_id: exerciseId }),
-    removeExercise, updateExercise, reorder,
-  }} />;
+
+  const [viewedProgramId, setViewedProgramId] = useState<string>();
+  const [programForm, setProgramForm] = useState<{ mode: 'create' | 'copy' | 'rename'; name: string }>();
+  const [addingDay, setAddingDay] = useState(false);
+
+  const activeProgram = getActiveWorkoutProgram(programs, activeProgramId);
+  const program = programs.find(entry => entry.id === viewedProgramId) ?? activeProgram ?? programs[0];
+  const activeDays = getProgramDays(workoutDays, program?.id);
+  const archivedDays = getProgramDays(workoutDays, program?.id, true).filter(day => day.is_active === false);
+  const archiveOnly = program && shouldArchiveWorkoutProgram(program, workoutDays, workoutHistory, activeSession);
+
+  return (
+    <div className="space-y-4">
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-end gap-3">
+          {program && (
+            <label className="grid min-w-56 flex-1 gap-1 text-sm">
+              Giáo án của bạn
+              <select className={field} value={program.id} onChange={event => {
+                setViewedProgramId(event.target.value);
+                setProgramForm(undefined);
+                setAddingDay(false);
+              }}>
+                {programs.map(entry => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name}{entry.is_archived ? ' (đã lưu trữ)' : entry.id === activeProgram?.id ? ' (đang dùng)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button type="button" className={primaryButton} onClick={() => setProgramForm({ mode: 'create', name: '' })}>Tạo giáo án</button>
+          {program && (
+            <button type="button" className={secondaryButton}
+              onClick={() => setProgramForm({ mode: 'copy', name: program.name + ' (bản sao)' })}>
+              {program.is_system ? 'Sao chép giáo án mẫu' : 'Sao chép giáo án'}
+            </button>
+          )}
+        </div>
+
+        {program && (
+          <div className="flex flex-wrap gap-2">
+            {program.is_archived ? (
+              <button type="button" className={secondaryButton} onClick={() => restoreProgram(program.id)}>Khôi phục giáo án</button>
+            ) : (
+              <>
+                {program.id !== activeProgram?.id && (
+                  <button type="button" className={secondaryButton} onClick={() => selectProgram(program.id)}>Dùng giáo án này</button>
+                )}
+                <button type="button" className={secondaryButton}
+                  onClick={() => setProgramForm({ mode: 'rename', name: program.name })}>Đổi tên</button>
+                <button type="button" className={secondaryButton} onClick={() => {
+                  if (archiveOnly || window.confirm('Xóa giáo án nháp này?')) {
+                    removeProgram(program.id);
+                    setProgramForm(undefined);
+                    setAddingDay(false);
+                  }
+                }}>
+                  {archiveOnly ? 'Lưu trữ giáo án' : 'Xóa giáo án nháp'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
+        {programForm && (
+          <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+            event.preventDefault();
+            if (programForm.mode === 'rename' && program) {
+              renameProgram(program.id, programForm.name);
+            } else {
+              const id = createProgram(programForm.name, programForm.mode === 'copy' ? program?.id : undefined);
+              if (id) setViewedProgramId(id);
+              setAddingDay(false);
+            }
+            setProgramForm(undefined);
+          }}>
+            <label className="grid min-w-48 flex-1 gap-1 text-sm">
+              Tên giáo án
+              <input className={field} required autoFocus value={programForm.name}
+                onChange={event => setProgramForm({ ...programForm, name: event.target.value })} />
+            </label>
+            <button className={primaryButton} disabled={!programForm.name.trim()}>
+              {programForm.mode === 'copy' ? 'Lưu bản sao' : 'Lưu giáo án'}
+            </button>
+            <button type="button" className={secondaryButton} onClick={() => setProgramForm(undefined)}>Hủy</button>
+          </form>
+        )}
+      </Card>
+
+      {program && !program.is_archived && <ScheduleControls key={`schedule:${program.id}`} program={program} days={activeDays} />}
+
+      {program && !program.is_archived && addingDay && (
+        <Card className="space-y-3">
+          <h3 className="font-semibold">Ngày tập mới</h3>
+          <DayFieldsForm onSave={fields => {
+            addDay(program.id, fields);
+            setAddingDay(false);
+          }} onCancel={() => setAddingDay(false)} />
+        </Card>
+      )}
+
+      {program && (
+        <ProgramEditor key={`editor:${program.id}:${Boolean(program.is_archived)}`} program={program} workoutDays={activeDays} workoutExercises={workoutExercises} exercises={exercises}
+          actions={program.is_archived ? undefined : {
+            addDay: () => setAddingDay(true),
+            addExercise: (dayId, exerciseId) => addExerciseToDay(dayId, { exercise_id: exerciseId }),
+            removeExercise, updateExercise, reorder,
+          }}
+          renderDayControls={program.is_archived ? undefined : dayId => {
+            const index = activeDays.findIndex(day => day.id === dayId);
+            const day = activeDays[index];
+            return day && <DayControls day={day} first={index === 0} last={index === activeDays.length - 1} />;
+          }} />
+      )}
+
+      {program && !program.is_archived && archivedDays.length > 0 && (
+        <Card className="space-y-2">
+          <h3 className="font-semibold">Ngày đã lưu trữ</h3>
+          {archivedDays.map(day => (
+            <div key={day.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>{day.name}</span>
+              <button type="button" className={secondaryButton} onClick={() => archiveDay(day.id, false)}>Khôi phục {day.name}</button>
+            </div>
+          ))}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function ScheduleControls({ program, days }: { program: WorkoutProgram; days: WorkoutDay[] }) {
+  const setMode = useAppStore(state => state.setWorkoutScheduleMode);
+  const reschedule = useAppStore(state => state.rescheduleWorkoutDay);
+  const cancel = useAppStore(state => state.cancelWorkoutReschedule);
+  const overrides = useAppStore(state => state.workoutScheduleOverrides);
+  const [dayId, setDayId] = useState<string>();
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [error, setError] = useState('');
+  const selectedDay = days.find(day => day.id === dayId) ?? days[0];
+  const today = toLocalDateKey(new Date());
+  const upcoming = overrides.filter(entry => entry.to_date >= today && days.some(day => day.id === entry.workout_day_id))
+    .sort((a, b) => a.to_date.localeCompare(b.to_date));
+
+  return (
+    <Card className="space-y-3">
+      <label className="grid max-w-60 gap-1 text-sm">
+        Cách xếp lịch
+        <select className={field} value={program.schedule_mode ?? 'weekly'}
+          onChange={event => setMode(program.id, event.target.value === 'rotation' ? 'rotation' : 'weekly')}>
+          <option value="weekly">Theo tuần</option>
+          <option value="rotation">Xoay vòng</option>
+        </select>
+      </label>
+      {program.schedule_mode === 'rotation' ? (
+        <p className="text-sm text-[var(--color-text-muted)]">Buổi kế tiếp đi theo thứ tự các ngày bên dưới.</p>
+      ) : selectedDay && (
+        <details className="space-y-3">
+          <summary className="cursor-pointer text-sm font-semibold">Dời một buổi tập</summary>
+          <form className="grid gap-2 sm:grid-cols-3" onSubmit={event => {
+            event.preventDefault();
+            if (!reschedule({ workout_day_id: selectedDay.id, from_date: fromDate, to_date: toDate })) {
+              setError('Chọn ngày gốc đúng thứ của buổi và một ngày mới từ hôm nay.');
+              return;
+            }
+            setFromDate('');
+            setToDate('');
+            setError('');
+          }}>
+            <label className="grid gap-1 text-sm">Buổi cần dời
+              <select className={field} value={selectedDay.id} onChange={event => setDayId(event.target.value)}>
+                {days.map(day => <option key={day.id} value={day.id}>{day.name} · {WORKOUT_WEEKDAYS[day.day_of_week]}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">Ngày gốc
+              <input className={field} type="date" required value={fromDate} onChange={event => setFromDate(event.target.value)} />
+            </label>
+            <label className="grid gap-1 text-sm">Ngày tập mới
+              <input className={field} type="date" required min={today} value={toDate} onChange={event => setToDate(event.target.value)} />
+            </label>
+            <div className="sm:col-span-3">
+              <button className={primaryButton}>Lưu lịch dời</button>
+              {error && <p role="alert" className="mt-2 text-sm text-red-400">{error}</p>}
+            </div>
+          </form>
+          {upcoming.map(entry => (
+            <div key={entry.workout_day_id + entry.from_date} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>{days.find(day => day.id === entry.workout_day_id)?.name} · {entry.from_date} → {entry.to_date}</span>
+              <button type="button" className={secondaryButton} onClick={() => cancel(entry.workout_day_id, entry.from_date)}>Hủy dời</button>
+            </div>
+          ))}
+        </details>
+      )}
+    </Card>
+  );
+}
+
+function DayControls({ day, first, last }: { day: WorkoutDay; first: boolean; last: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const editDay = useAppStore(state => state.updateWorkoutDay);
+  const cloneDay = useAppStore(state => state.cloneWorkoutDay);
+  const moveDay = useAppStore(state => state.moveWorkoutDay);
+  const archiveDay = useAppStore(state => state.setWorkoutDayArchived);
+
+  if (editing) {
+    return <DayFieldsForm initial={day} onSave={fields => {
+      editDay(day.id, fields);
+      setEditing(false);
+    }} onCancel={() => setEditing(false)} />;
+  }
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="text-[var(--color-text-muted)]">{WORKOUT_WEEKDAYS[day.day_of_week]}</p>
+      {day.notes && <p className="whitespace-pre-wrap">{day.notes}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={secondaryButton} onClick={() => setEditing(true)}>Sửa ngày</button>
+        <button type="button" className={secondaryButton} onClick={() => cloneDay(day.id)}>Sao chép ngày</button>
+        <button type="button" className={secondaryButton} disabled={first} onClick={() => moveDay(day.id, -1)}>Đưa lên</button>
+        <button type="button" className={secondaryButton} disabled={last} onClick={() => moveDay(day.id, 1)}>Đưa xuống</button>
+        <button type="button" className={secondaryButton} onClick={() => archiveDay(day.id, true)}>Lưu trữ ngày</button>
+      </div>
+    </div>
+  );
+}
+
+function DayFieldsForm({ initial, onSave, onCancel }: {
+  initial?: WorkoutDayFields;
+  onSave: (fields: WorkoutDayFields) => void;
+  onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState<WorkoutDayFields>(() => ({
+    name: initial?.name ?? '', day_of_week: initial?.day_of_week ?? 1,
+    focus: initial?.focus ?? '', notes: initial?.notes ?? '',
+  }));
+  return (
+    <form className="space-y-3" onSubmit={event => {
+      event.preventDefault();
+      if (draft.name.trim()) onSave(draft);
+    }}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm">Tên ngày tập
+          <input className={field} autoFocus required value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} />
+        </label>
+        <label className="grid gap-1 text-sm">Thứ trong tuần
+          <select className={field} value={draft.day_of_week} onChange={event => setDraft({ ...draft, day_of_week: Number(event.target.value) })}>
+            {WORKOUT_WEEKDAYS.map((label, index) => <option key={label} value={index}>{label}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">Trọng tâm
+          <input className={field} value={draft.focus} onChange={event => setDraft({ ...draft, focus: event.target.value })} />
+        </label>
+        <label className="grid gap-1 text-sm">Ghi chú
+          <textarea className={field} rows={2} value={draft.notes} onChange={event => setDraft({ ...draft, notes: event.target.value })} />
+        </label>
+      </div>
+      <div className="flex gap-2">
+        <button className={primaryButton} disabled={!draft.name.trim()}>Lưu ngày tập</button>
+        <button type="button" className={secondaryButton} onClick={onCancel}>Hủy</button>
+      </div>
+    </form>
+  );
 }

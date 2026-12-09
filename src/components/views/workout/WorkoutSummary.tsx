@@ -92,7 +92,8 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
   for (const [weId, sets] of weGroup.entries()) {
       const we = workoutExercises.find(w => w.id === weId);
       if (!we) continue;
-      const ex = exercises.find(e => e.id === we.exercise_id);
+      const ex = exercises.find(e => e.id === (sets[0]?.exercise_id ?? we.exercise_id));
+      const originalName = ex && ex.id !== we.exercise_id ? exercises.find(e => e.id === we.exercise_id)?.name : undefined;
       const compSets = sets.filter(s => s.status === 'COMPLETED');
       let vol = 0;
       let bestSet: WorkoutSet | null = null;
@@ -112,7 +113,9 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
       }
 
       breakdowns.push({
+         id: weId,
          exerciseName: ex ? ex.name : 'Unknown Exercise',
+         originalName,
          completedSets: compSets.length,
          plannedSets: we.planned_sets,
          totalVolume: Math.round(vol),
@@ -177,15 +180,16 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
              {breakdowns.length === 0 && (
                 <p className="text-[var(--color-text-muted)] text-sm px-2">Không có bài tập nào.</p>
              )}
-             {breakdowns.map((b, i) => (
-                <div key={i} className="bg-[var(--color-app-bg)] p-4 rounded-2xl border border-[var(--color-border)] flex items-center justify-between">
-                   <div>
-                      <div className="font-semibold text-lg flex items-center gap-2">
-                         {b.exerciseName}
+             {breakdowns.map(b => (
+                <div key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-app-bg)] p-4">
+                   <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+                         <span className="min-w-0 break-words">{b.exerciseName}</span>
                          {b.isPR && (
                             <span className="bg-orange-500/20 text-orange-400 text-xs uppercase font-bold px-2 py-0.5 rounded-full border border-orange-500/30">PR</span>
                          )}
                       </div>
+                      {b.originalName && <p className="break-words text-xs text-[var(--color-text-muted)]">Thay cho {b.originalName}</p>}
                       <div className="text-sm text-[var(--color-text-muted)] mt-1">
                          {b.completedSets} / {b.plannedSets} Hiệp • {b.totalVolume.toLocaleString()} kg
                       </div>

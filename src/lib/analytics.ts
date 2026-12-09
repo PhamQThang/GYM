@@ -6,6 +6,18 @@
 
 import { WorkoutSession, WorkoutSet, WorkoutExercise, Exercise, WeightLog, MealItem, User } from './types';
 
+export function getTrackerDisplayUser(user: User) {
+  return {
+    ...user,
+    current_weight: user.current_weight || null,
+    target_weight: user.target_weight || null,
+    target_calories: user.target_calories || null,
+    target_protein: user.target_protein || null,
+    target_carbs: user.target_carbs || null,
+    target_fat: user.target_fat || null,
+  };
+}
+
 // ─────────────────────────────────────────────────
 // LOCAL DATE HELPERS
 // ─────────────────────────────────────────────────
@@ -250,9 +262,8 @@ export function derivePRsInSession(
     if (s.status !== 'COMPLETED') continue;
     if (!Number.isFinite(s.weight) || s.weight <= 0) continue;
     if (!Number.isFinite(s.reps) || s.reps <= 0) continue;
-    const we = weMap.get(s.workout_exercise_id);
-    if (!we) continue;
-    const exId = we.exercise_id;
+    const exId = s.exercise_id ?? weMap.get(s.workout_exercise_id)?.exercise_id;
+    if (!exId) continue;
     const arr = sessionExerciseSets.get(exId) || [];
     arr.push(s);
     sessionExerciseSets.set(exId, arr);
@@ -265,9 +276,8 @@ export function derivePRsInSession(
   for (const s of setHistory) {
     if (s.status !== 'COMPLETED') continue;
     if (currentSessionId && s.session_id === currentSessionId) continue;
-    const we = weMap.get(s.workout_exercise_id);
-    if (!we) continue;
-    const exId = we.exercise_id;
+    const exId = s.exercise_id ?? weMap.get(s.workout_exercise_id)?.exercise_id;
+    if (!exId) continue;
     const e1 = e1RM(s.weight, s.reps);
     if (e1 > (historicalBest.get(exId) || 0)) {
        historicalBest.set(exId, e1);
@@ -317,9 +327,8 @@ export function calculatePersonalRecords(
 
   for (const set of setHistory) {
     if (set.status !== 'COMPLETED') continue;
-    const we = weMap.get(set.workout_exercise_id);
-    if (!we) continue;
-    const exId = we.exercise_id;
+    const exId = set.exercise_id ?? weMap.get(set.workout_exercise_id)?.exercise_id;
+    if (!exId) continue;
     const currentE1RM = e1RM(set.weight, set.reps);
     if (currentE1RM <= 0) continue;
 

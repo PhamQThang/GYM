@@ -2,8 +2,11 @@ import { Dumbbell, Plus } from 'lucide-react';
 import { useAppStore } from '../../../lib/store';
 import { WorkoutExercise, Exercise } from '../../../lib/types';
 import SetRow from './SetRow';
-import { useEffect, useMemo } from 'react';
+import ExercisePicker from './ExercisePicker';
+import { useEffect, useMemo, useState } from 'react';
 import { derivePRsInSession } from '../../../lib/analytics';
+import { getWorkoutFallbackExercise } from '../../../lib/workout-plans';
+import { getProgressionSuggestion } from '../../../lib/workout-progression';
 
 interface ExerciseCardProps {
   workoutExercise: WorkoutExercise;
@@ -12,20 +15,31 @@ interface ExerciseCardProps {
 
 export default function ExerciseCard({ workoutExercise, exercise }: ExerciseCardProps) {
   const activeSets = useAppStore((s) => s.activeSets);
+  const activeSession = useAppStore((s) => s.activeSession);
   const addSet = useAppStore((s) => s.addSet);
   const loadPlannedSets = useAppStore((s) => s.loadPlannedSets);
+  const applyProgressionSuggestion = useAppStore((s) => s.applyProgressionSuggestion);
   const getLastSessionSets = useAppStore((s) => s.getLastSessionSets);
+  const workoutHistory = useAppStore((s) => s.workoutHistory);
   const setHistory = useAppStore((s) => s.setHistory);
   const workoutExercises = useAppStore((s) => s.workoutExercises);
+  const exercises = useAppStore((s) => s.exercises);
+  const substitute = useAppStore((s) => s.substituteWorkoutExercise);
+  const [inputRevision, setInputRevision] = useState(0);
+  const [showExercisePicker, setShowExercisePicker] = useState(false);
 
   const lastSessionSets = useMemo(
-    () => getLastSessionSets(exercise.id),
-    [exercise.id, getLastSessionSets]
+    () => getLastSessionSets(exercise.id, workoutExercise.id),
+    [exercise.id, workoutExercise.id, getLastSessionSets]
   );
 
   const prIds = useMemo(
     () => derivePRsInSession(activeSets, setHistory, workoutExercises),
     [activeSets, setHistory, workoutExercises]
+  );
+  const suggestion = useMemo(
+    () => getProgressionSuggestion(workoutExercise, { activeSession, activeSets, workoutHistory, setHistory }),
+    [workoutExercise, activeSession, activeSets, workoutHistory, setHistory]
   );
 
   useEffect(() => {
@@ -34,32 +48,82 @@ export default function ExerciseCard({ workoutExercise, exercise }: ExerciseCard
   }, [workoutExercise, loadPlannedSets]);
 
   const exerciseSets = activeSets.filter(s => s.workout_exercise_id === workoutExercise.id);
+  const canSubstitute = activeSession?.status === 'IN_PROGRESS' && !exerciseSets.some(set => set.status === 'COMPLETED');
+  const original = exercise.id !== workoutExercise.exercise_id ? exercises.find(entry => entry.id === workoutExercise.exercise_id) : undefined;
+  const fallback = canSubstitute ? getWorkoutFallbackExercise(workoutExercise, exercises) : undefined;
 
   return (
     <div className="bg-[var(--color-panel-bg)] rounded-2xl p-4 sm:p-6 border border-[var(--color-border)] shadow-xl mt-6">
       {/* Exercise Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
+            <div className="w-12 h-12 shrink-0 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
               <Dumbbell className="w-6 h-6 text-blue-400" />
             </div>
-            <div>
+            <div className="min-w-0 break-words">
               <h3 className="text-xl font-bold">{exercise.name}</h3>
+              {original && <p className="text-xs text-[var(--color-text-muted)]">Thay cho {original.name}</p>}
               <p className="text-xs text-[var(--color-text-muted)] font-medium mt-1 uppercase tracking-wider">
                 {exercise.type} • {exercise.primary_muscle}
               </p>
             </div>
          </div>
          
-         <div className="flex gap-2">
+         <div className="flex flex-wrap items-center gap-2">
             <div className="bg-[var(--color-app-bg)] border border-[var(--color-border)] px-3 py-1.5 rounded-lg text-xs font-semibold">
               Mục Tiêu: {workoutExercise.rep_range_min}-{workoutExercise.rep_range_max} Reps
             </div>
             <div className="bg-[var(--color-app-bg)] border border-[var(--color-border)] px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-400">
               Nghỉ {workoutExercise.rest_seconds}s
             </div>
+            {canSubstitute && (
+              <>
+                <button type="button" aria-label={`Đổi bài ${exercise.name}`}
+                  className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold"
+                  onClick={() => setShowExercisePicker(true)}>Đổi bài</button>
+                {original && <button type="button" className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold"
+                  onClick={() => substitute(workoutExercise.id, original.id)}>Về bài gốc</button>}
+              </>
+            )}
          </div>
       </div>
+
+      {fallback && fallback.id !== exercise.id && (
+        <button type="button" onClick={() => substitute(workoutExercise.id, fallback.id)}
+          className="mb-5 w-full break-words rounded-xl border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-4 py-3 text-left text-sm font-semibold text-[var(--color-primary)] hover:bg-[var(--color-primary)]/20 sm:w-auto sm:max-w-full">
+          Máy bận? Đổi sang {fallback.name}
+        </button>
+      )}
+
+      {showExercisePicker && canSubstitute && (
+        <ExercisePicker title="Chọn bài thay thế" exercises={exercises.filter(entry => entry.id !== exercise.id)}
+          onSelect={id => substitute(workoutExercise.id, id)} onClose={() => setShowExercisePicker(false)} />
+      )}
+
+      {suggestion && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-app-bg)] p-3">
+          <div className="space-y-1">
+            <p className="text-sm font-semibold">
+              Gợi ý {suggestion.weight.toLocaleString('vi-VN')} kg × {suggestion.sets.map(set => set.reps).join('/')} rep
+            </p>
+            <p className="text-xs text-[var(--color-text-muted)]">
+              {suggestion.increaseWeight
+                ? 'Buổi trước đã đạt mức rep tối đa ở mọi hiệp.'
+                : 'Giữ tạ và tăng 1 rep ở những hiệp còn dưới mức tối đa.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              applyProgressionSuggestion(workoutExercise.id);
+              setInputRevision(revision => revision + 1);
+            }}
+            className="rounded-lg bg-[var(--color-primary)] px-3 py-2 text-xs font-semibold text-black"
+          >
+            Áp dụng gợi ý
+          </button>
+        </div>
+      )}
 
       {/* Set Grid Header */}
       <div className="grid grid-cols-[1fr_2fr_1fr] md:grid-cols-[1fr_2fr_1fr_0.5fr] gap-4 items-center px-4 mb-2">
@@ -74,7 +138,8 @@ export default function ExerciseCard({ workoutExercise, exercise }: ExerciseCard
          {exerciseSets.map(set => {
             const prevForThisSet = lastSessionSets.find(s => s.set_number === set.set_number) || null;
             const isPrTarget = prIds.has(set.id);
-            return <SetRow key={set.id} workoutSet={set} prevPerf={prevForThisSet} isPr={isPrTarget} />;
+            const key = set.is_extra ? set.id : `${set.id}:${inputRevision}`;
+            return <SetRow key={key} workoutSet={set} prevPerf={prevForThisSet} isPr={isPrTarget} />;
          })}
       </div>
 

@@ -6,6 +6,7 @@ import { type GoalType } from '../../lib/types';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
 
 export default function Settings() {
+  const cloudMode = import.meta.env.VITE_PERSONAL_TRACKER_CLOUD === 'true';
   const user = useAppStore((s) => s.user);
   const updateUser = useAppStore((s) => s.updateUser);
   const importState = useAppStore((s) => s.importState);
@@ -15,8 +16,8 @@ export default function Settings() {
   // Local buffering for UI text inputs
   const [localName, setLocalName] = useState(user.name);
   const [localHeight, setLocalHeight] = useState<string | number>(user.height ?? '');
-  const [localTargetWeight, setLocalTargetWeight] = useState<string | number>(user.target_weight);
-  const [localGoal, setLocalGoal] = useState<GoalType>(user.goal_type ?? 'Maintenance');
+  const [localTargetWeight, setLocalTargetWeight] = useState<string | number>(user.target_weight || '');
+  const [localGoal, setLocalGoal] = useState<GoalType | ''>(user.goal_type ?? '');
 
   const [localCals, setLocalCals] = useState<string | number>(user.target_calories);
   const [localPro, setLocalPro] = useState<string | number>(user.target_protein);
@@ -28,17 +29,17 @@ export default function Settings() {
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
   const handleSaveProfile = () => {
-    const h = Number(localHeight);
+    const h = localHeight === '' ? undefined : Number(localHeight);
     const tw = Number(localTargetWeight);
     if (!localName.trim()) return showMsg('error', 'Tên không được để trống.');
-    if (isNaN(h) || h <= 0) return showMsg('error', 'Chiều cao phải là số dương.');
-    if (isNaN(tw) || tw <= 0) return showMsg('error', 'Cân nặng mục tiêu phải là số dương.');
+    if (h !== undefined && (!Number.isFinite(h) || h <= 0)) return showMsg('error', 'Chiều cao phải là số dương.');
+    if (localTargetWeight !== '' && (!Number.isFinite(tw) || tw <= 0)) return showMsg('error', 'Cân nặng mục tiêu phải là số dương.');
 
     updateUser({ 
-      name: localName, 
+      name: localName.trim(),
       height: h, 
       target_weight: tw, 
-      goal_type: localGoal
+      goal_type: localGoal || undefined,
     });
     showMsg('success', 'Đã lưu cấu hình tài khoản.');
   };
@@ -82,8 +83,8 @@ export default function Settings() {
         const profile = res.data.user;
         setLocalName(profile.name);
         setLocalHeight(profile.height ?? '');
-        setLocalTargetWeight(profile.target_weight);
-        setLocalGoal(profile.goal_type ?? 'Maintenance');
+        setLocalTargetWeight(profile.target_weight || '');
+        setLocalGoal(profile.goal_type ?? '');
         setLocalCals(profile.target_calories);
         setLocalPro(profile.target_protein);
         setLocalCarbs(profile.target_carbs);
@@ -117,7 +118,9 @@ export default function Settings() {
       <div className="flex justify-between items-center bg-[var(--color-panel-bg)] border border-[var(--color-border)] p-6 rounded-2xl">
          <div>
            <h2 className="text-2xl font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">Cài Đặt Hệ Thống</h2>
-           <p className="text-sm text-[var(--color-text-muted)] mt-1">Cá nhân hoá trải nghiệm và sao lưu dữ liệu bộ nhớ cục bộ.</p>
+           <p className="text-sm text-[var(--color-text-muted)] mt-1">
+             {cloudMode ? 'Cá nhân hoá trải nghiệm và sao lưu dữ liệu tracker đã đồng bộ.' : 'Cá nhân hoá trải nghiệm và sao lưu dữ liệu bộ nhớ cục bộ.'}
+           </p>
          </div>
       </div>
 
@@ -152,7 +155,8 @@ export default function Settings() {
              </div>
              <div>
                <label className="block text-xs uppercase tracking-widest text-[var(--color-text-muted)] mb-1 font-semibold">Chu Kỳ Hiện Tại</label>
-               <select value={localGoal} onChange={e => setLocalGoal(e.target.value as GoalType)} className="w-full bg-[var(--color-panel-bg)] border border-[var(--color-border)] px-4 py-2 rounded-xl focus:border-[var(--color-primary)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] appearance-none">
+               <select value={localGoal} onChange={e => setLocalGoal(e.target.value as GoalType | '')} className="w-full bg-[var(--color-panel-bg)] border border-[var(--color-border)] px-4 py-2 rounded-xl focus:border-[var(--color-primary)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] appearance-none">
+                 <option value="">Chưa đặt mục tiêu</option>
                  <option value="Cut">Cut (Giảm Mỡ)</option>
                  <option value="Maintenance">Maintain (Duy Trì)</option>
                  <option value="Lean Bulk">Bulk (Tăng Cơ)</option>
@@ -235,13 +239,13 @@ export default function Settings() {
              </button>
              <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".json" className="hidden" />
 
-             <button onClick={() => setShowResetConfirm(true)} className="flex items-center justify-between bg-[var(--color-app-bg)] border border-red-500/20 hover:bg-red-500/10 hover:border-red-500/50 hover:text-red-400 transition-colors p-4 rounded-xl text-sm font-bold text-left group mt-4">
+             {!cloudMode && <button onClick={() => setShowResetConfirm(true)} className="flex items-center justify-between bg-[var(--color-app-bg)] border border-red-500/20 hover:bg-red-500/10 hover:border-red-500/50 hover:text-red-400 transition-colors p-4 rounded-xl text-sm font-bold text-left group mt-4">
                 <div className="flex flex-col text-red-500">
                    <span>Khôi Phục Mặc Định</span>
                    <span className="text-[10px] mt-0.5 font-normal">Xóa sạch toàn bộ dữ liệu lịch sử</span>
                 </div>
                 <RefreshCcw className="w-5 h-5 text-red-400" />
-             </button>
+             </button>}
            </div>
         </CardContent>
       </Card>

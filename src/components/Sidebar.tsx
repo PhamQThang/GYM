@@ -41,14 +41,15 @@ export default function Sidebar() {
           </div>
           <div>
             <h2 className="font-semibold text-sm">{user.name}</h2>
-            <p className="text-xs text-[var(--color-text-muted)]">{user.current_weight.toFixed(1)} kg • Đang Hoạt Động</p>
+            <p className="text-xs text-[var(--color-text-muted)]">
+              {user.current_weight > 0 ? `${user.current_weight.toFixed(1)} kg` : 'Chưa ghi cân nặng'}
+            </p>
           </div>
         </div>
         <div className="flex items-center justify-between mt-2 text-xs">
-          <span className="bg-[rgba(74,222,128,0.1)] text-[var(--color-primary)] px-2 py-1 rounded-md font-medium uppercase tracking-wider">
-            Tăng Cơ Nạc
+          <span className="text-[var(--color-text-muted)]">
+            {user.target_weight > 0 ? `Mục tiêu ${user.target_weight.toFixed(1)} kg` : 'Chưa đặt mục tiêu cân nặng'}
           </span>
-          <span className="text-[var(--color-text-muted)]">Mục tiêu: {user.target_weight.toFixed(1)} kg</span>
         </div>
       </div>
 

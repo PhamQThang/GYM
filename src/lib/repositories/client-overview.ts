@@ -1,6 +1,7 @@
 ﻿import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../database.types';
 import { toLocalDateKey } from '../analytics';
+import { getEnglishExerciseName } from '../exercise-names';
 
 export type ClientScope = { userId: string; clientId: string };
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -56,11 +57,19 @@ export async function readClientOverview(api: SupabaseClient<Database>, scope: C
 }
 
 export async function readClientLatestWorkout(api: SupabaseClient<Database>, clientId: string, signal: AbortSignal) {
-  return readClientData(await api.from('workout_logs')
-    .select('started_at,note,workout_sets(id,set_number,weight_kg,reps,status,exercises(name))').eq('client_id', clientId)
+  const log = readClientData(await api.from('workout_logs')
+    .select('started_at,note,workout_sets(id,set_number,weight_kg,reps,status,exercises(id,name))').eq('client_id', clientId)
     .order('started_at', { ascending: false }).order('id').limit(1)
     .order('set_number', { referencedTable: 'workout_sets' }).order('id', { referencedTable: 'workout_sets' })
     .abortSignal(signal).maybeSingle());
+  if (!log) return null;
+  return {
+    ...log,
+    workout_sets: log.workout_sets.map(set => ({
+      ...set,
+      exercises: set.exercises ? { name: getEnglishExerciseName(set.exercises.id, set.exercises.name) } : null,
+    })),
+  };
 }
 
 export type ClientOverview = Awaited<ReturnType<typeof readClientOverview>>;

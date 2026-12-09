@@ -4,9 +4,10 @@ import { AuthFrame, AuthLoading, AuthNotice, LoginLink } from './AuthFrame';
 import { invitationReturnKey } from './GoogleSignInButton';
 import { readInvitationToken } from './form-validation';
 
-export function AuthCallbackPage() {
+export function AuthCallbackPage({ personal = false }: { personal?: boolean }) {
   const { state } = useAuth();
   if (state.status === 'recovery') return <Navigate to="/reset-password" replace />;
+  if (personal && state.session && state.status !== 'loading') return <Navigate to="/" replace />;
   if (state.session && state.status !== 'loading') {
     const token = readInvitationToken('#' + window.sessionStorage?.getItem(invitationReturnKey));
     if (token) return <Navigate to={`/invite#token=${token}`} replace />;

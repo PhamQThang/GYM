@@ -887,6 +887,13 @@ export type Database = {
           }
         ];
       };
+      personal_tracker_demo_states: Database['public']['Tables']['personal_tracker_states'];
+      personal_tracker_states: {
+        Row: { owner_id: string; payload: Json; revision: number; updated_at: string };
+        Insert: { owner_id: string; payload: Json; revision?: number; updated_at?: string };
+        Update: { payload?: Json };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           created_at: string;

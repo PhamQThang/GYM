@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { localDateKeyToVietnamNoonIso, toLocalDateKey } from '../analytics';
 import type { Database } from '../database.types';
+import { getEnglishExerciseName } from '../exercise-names';
 import type { Meal, MealItem, WorkoutHistoryData } from '../types';
 import { readClientData, readClientWeights, readLinkedClient, type ClientScope } from './client-overview';
 
@@ -41,7 +42,11 @@ async function readWorkoutHistory(api: Api, scope: ClientScope, signal: AbortSig
       let totalVolume = 0;
       for (const set of log.workout_sets) {
         exerciseIds.add(set.exercise_id);
-        if (set.exercises) exercises.set(set.exercise_id, { id: set.exercise_id, ...set.exercises });
+        if (set.exercises) exercises.set(set.exercise_id, {
+          id: set.exercise_id,
+          name: getEnglishExerciseName(set.exercise_id, set.exercises.name),
+          primary_muscle: set.exercises.primary_muscle,
+        });
         if (set.status === 'completed') totalVolume += set.weight_kg * set.reps;
         data.setHistory.push({
           id: set.id, session_id: log.id, workout_exercise_id: set.exercise_id, set_number: set.set_number,

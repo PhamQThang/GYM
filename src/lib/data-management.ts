@@ -1,5 +1,7 @@
 import { useAppStore, PERSISTED_DATA_KEYS, type PersistedAppData } from './store';
-import { SEED_EXERCISES, SEED_FOODS, SEED_MEAL_TEMPLATES, SEED_PROGRAM, SEED_WORKOUT_DAYS, SEED_WORKOUT_EXERCISES } from './seed';
+import { isValidProgressionIncrement } from './workout-validation';
+import { getSessionExerciseId } from './workout-plans';
+import { EXERCISE_CATALOG, SEED_FOODS, SEED_MEAL_TEMPLATES, SEED_PROGRAM, SEED_WORKOUT_DAYS, SEED_WORKOUT_EXERCISES } from './seed';
 
 // Constants
 const SCHEMA_VERSION = 1;
@@ -63,6 +65,7 @@ const id: Rule = (v, p) => typeof v === 'string' && v.trim().length > 0 ? v : fa
 const number: Rule = (v, p) => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fail(p);
 const integer: Rule = (v, p) => { number(v, p); return Number.isSafeInteger(v) ? v : fail(p); };
 const positiveInteger: Rule = (v, p) => { integer(v, p); return (v as number) > 0 ? v : fail(p); };
+const progressionIncrement: Rule = (v, p) => isValidProgressionIncrement(v) ? v : fail(p);
 const boolean: Rule = (v, p) => typeof v === 'boolean' ? v : fail(p);
 const optional = (rule: Rule): Rule => (v, p) => v === undefined ? undefined : rule(v, p);
 const oneOf = (...values: string[]): Rule => (v, p) => typeof v === 'string' && values.includes(v) ? v : fail(p);
@@ -88,6 +91,8 @@ const strings: Rule = (v, p) => {
   if (!Array.isArray(v)) fail(p);
   return (v as unknown[]).map((entry, i) => text(entry, `${p}[${i}]`));
 };
+const idMap: Rule = (value, path) => Object.fromEntries(Object.entries(object(value, path))
+  .map(([key, entry]) => [id(key, path), id(entry, `${path}.${key}`)]));
 const flags = { is_system: boolean, is_modified: boolean };
 const schema = (fields: Record<string, Rule>): Rule => (v, p) => {
   const input = object(v, p);
@@ -105,19 +110,23 @@ const userSchema = schema({
 const sessionSchema = schema({
   id, user_id: id, workout_day_id: id, start_time: timestamp, end_time: optional(timestamp),
   status: oneOf('IN_PROGRESS', 'REVIEWING', 'COMPLETED'), total_volume: number,
-  loaded_planned_exercises: optional(strings),
+  workout_day_name: optional(id), loaded_planned_exercises: optional(strings), exercise_substitutions: optional(idMap),
 });
 const setSchema = schema({
   id, session_id: id, workout_exercise_id: id, set_number: positiveInteger, weight: number,
-  reps: integer, is_pr: optional(boolean), status: oneOf('PLANNED', 'COMPLETED', 'SKIPPED'),
+  exercise_id: optional(id), reps: integer, is_extra: optional(boolean), is_pr: optional(boolean),
+  status: oneOf('PLANNED', 'COMPLETED', 'SKIPPED'),
 });
 const collectionSchemas = {
   exercises: schema({ id, name: id, primary_muscle: text, secondary_muscles: strings, type: text,
     equipment: optional(text), instructions: optional(text), is_custom: optional(boolean), is_active: optional(boolean), ...flags }),
-  programs: schema({ id, name: id, phase: text, description: text, ...flags }),
-  workoutDays: schema({ id, program_id: id, name: id, day_of_week: integer, is_active: boolean, focus: text, notes: text, ...flags }),
-  workoutExercises: schema({ id, workout_day_id: id, exercise_id: id, order_index: integer,
-    planned_sets: positiveInteger, rep_range_min: integer, rep_range_max: integer, rest_seconds: number, notes: text, is_active: optional(boolean), ...flags }),
+  programs: schema({ id, name: id, phase: text, description: text, is_archived: optional(boolean),
+    schedule_mode: optional(oneOf('weekly', 'rotation')), ...flags }),
+  workoutDays: schema({ id, program_id: id, name: id, day_of_week: integer, order_index: optional(integer),
+    is_active: boolean, focus: text, notes: text, ...flags }),
+  workoutExercises: schema({ id, workout_day_id: id, exercise_id: id, fallback_exercise_id: optional(id), order_index: integer,
+    planned_sets: positiveInteger, rep_range_min: integer, rep_range_max: integer, rest_seconds: number,
+    progression_increment_kg: optional(progressionIncrement), notes: text, is_active: optional(boolean), ...flags }),
   workoutHistory: sessionSchema,
   setHistory: setSchema,
   foods: schema({ id, name: id, serving_size: text, calories_per_serving: number, protein_per_serving: number,
@@ -131,7 +140,7 @@ const collectionSchemas = {
   activeSets: setSchema,
 };
 const seedCatalogs: Record<string, { id: string }[]> = {
-  exercises: SEED_EXERCISES, programs: [SEED_PROGRAM], workoutDays: SEED_WORKOUT_DAYS,
+  exercises: EXERCISE_CATALOG, programs: [SEED_PROGRAM], workoutDays: SEED_WORKOUT_DAYS,
   workoutExercises: SEED_WORKOUT_EXERCISES, foods: SEED_FOODS, mealTemplates: SEED_MEAL_TEMPLATES,
 };
 function collection(value: unknown, rule: Rule, path: string): JsonObject[] {
@@ -181,6 +190,9 @@ export function validateImportPayload(jsonText: string): ImportResult {
     if (restoredMetadata) warnings.push('Đã bổ sung thông tin danh mục còn thiếu trong bản sao lưu cũ và giữ nguyên nội dung để bảo toàn các chỉnh sửa của bạn.');
     if (missingFoods) warnings.push('Bản sao lưu cũ thiếu danh mục thực phẩm. Đã khôi phục danh mục mẫu; thực phẩm tùy chỉnh không được xuất trước đây không thể phục hồi. Nhật ký bữa ăn vẫn được giữ.');
     data.activeSession = input.activeSession === null ? null : sessionSchema(input.activeSession, 'activeSession');
+    data.activeProgramId = input.activeProgramId == null ? null : id(input.activeProgramId, 'activeProgramId');
+    data.workoutScheduleOverrides = collection(input.workoutScheduleOverrides ?? [],
+      schema({ workout_day_id: id, from_date: date, to_date: date }), 'workoutScheduleOverrides');
     data.restTimerActive = boolean(input.restTimerActive, 'restTimerActive');
     data.restTimerSeconds = number(input.restTimerSeconds, 'restTimerSeconds');
     data.restTimerEndsAt = input.restTimerEndsAt === null ? null : integer(input.restTimerEndsAt, 'restTimerEndsAt');
@@ -199,9 +211,22 @@ export function validateImportPayload(jsonText: string): ImportResult {
     const foods = byId(result.foods), history = byId(result.workoutHistory);
     const check = (condition: boolean, path: string) => { if (!condition) fail(path); };
     const owned = (owner: string, path: string) => check(owner === result.user.id, `${path}: khác người dùng`);
+    if (result.activeProgramId) {
+      const activeProgram = programs.get(result.activeProgramId);
+      check(!!activeProgram && !activeProgram.is_archived, 'activeProgramId');
+    }
     for (const day of result.workoutDays) check(programs.has(day.program_id), `workoutDays.${day.id}.program_id`);
+    const movedDates = new Set<string>();
+    for (const entry of result.workoutScheduleOverrides) {
+      const key = JSON.stringify([entry.workout_day_id, entry.from_date]);
+      check(days.has(entry.workout_day_id) && entry.from_date !== entry.to_date && !movedDates.has(key), 'workoutScheduleOverrides');
+      movedDates.add(key);
+    }
     for (const exercise of result.workoutExercises) {
       check(days.has(exercise.workout_day_id) && exercises.has(exercise.exercise_id), `workoutExercises.${exercise.id}: tham chiếu`);
+      const fallbackId = exercise.fallback_exercise_id;
+      check(fallbackId === undefined || (fallbackId !== exercise.exercise_id && exercises.has(fallbackId)),
+        `workoutExercises.${exercise.id}: fallback_exercise_id`);
       check(exercise.rep_range_min <= exercise.rep_range_max, `workoutExercises.${exercise.id}: khoảng reps`);
     }
     for (const template of result.mealTemplates) owned(template.user_id, `mealTemplates.${template.id}`);
@@ -229,6 +254,10 @@ export function validateImportPayload(jsonText: string): ImportResult {
       const loaded = session.loaded_planned_exercises ?? [];
       check(new Set(loaded).size === loaded.length, `sessions.${session.id}: bài tập trùng`);
       for (const exerciseId of loaded) check(workoutExercises.get(exerciseId)?.workout_day_id === session.workout_day_id, `sessions.${session.id}: bài tập khác ngày`);
+      for (const [slotId, exerciseId] of Object.entries(session.exercise_substitutions ?? {})) {
+        check(workoutExercises.get(slotId)?.workout_day_id === session.workout_day_id && exercises.has(exerciseId),
+          `sessions.${session.id}: bài thay thế`);
+      }
     }
     for (const session of result.workoutHistory) check(session.status === 'COMPLETED', `workoutHistory.${session.id}.status`);
     if (result.activeSession) check(result.activeSession.status !== 'COMPLETED', 'activeSession.status');
@@ -240,7 +269,10 @@ export function validateImportPayload(jsonText: string): ImportResult {
         allSetIds.add(set.id);
         const session = active ? result.activeSession : history.get(set.session_id);
         check(!!session && session.id === set.session_id, `sets.${set.id}.session_id`);
-        check(workoutExercises.get(set.workout_exercise_id)?.workout_day_id === session?.workout_day_id, `sets.${set.id}: bài tập khác buổi`);
+        const slot = workoutExercises.get(set.workout_exercise_id);
+        check(!!slot && slot.workout_day_id === session?.workout_day_id, `sets.${set.id}: bài tập khác buổi`);
+        if (slot && session) check((set.exercise_id ?? slot.exercise_id) === getSessionExerciseId(session, slot),
+          `sets.${set.id}: sai bài đã tập`);
       }
     }
     check(result.restTimerActive ? result.restTimerEndsAt !== null : result.restTimerEndsAt === null, 'timer: trạng thái không nhất quán');

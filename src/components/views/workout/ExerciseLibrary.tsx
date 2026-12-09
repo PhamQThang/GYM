@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Search, Plus, Dumbbell, Trash2 } from 'lucide-react';
 import { Card } from '../../ui/Card';
 import { Exercise } from '../../../lib/types';
+import { groupExercisesByMuscle, searchExercises, type MuscleGroupId } from '../../../lib/exercise-groups';
+
+const PAGE_SIZE = 24;
 
 export default function ExerciseLibrary({ exercises, onAdd, onHide }: {
   exercises: Pick<Exercise, 'id' | 'name' | 'primary_muscle' | 'equipment' | 'is_active' | 'is_custom'>[];
@@ -9,29 +12,39 @@ export default function ExerciseLibrary({ exercises, onAdd, onHide }: {
   onHide?: (id: string) => void;
 }) {
   const [searchTerm, setSearchTerm] = useState('');
-  
-  // Only show active exercises
-  const activeExercises = exercises.filter(e => e.is_active !== false);
-  
-  // Filter by search
-  const filtered = activeExercises.filter(e => e.name.toLowerCase().includes(searchTerm.toLowerCase()));
-
-  // Placeholder for add modal state
+  const [selectedGroup, setSelectedGroup] = useState<MuscleGroupId | ''>('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [showAddModal, setShowAddModal] = useState(false);
+  const activeExercises = useMemo(() => exercises.filter(exercise => exercise.is_active !== false), [exercises]);
+  const groups = useMemo(() => groupExercisesByMuscle(activeExercises), [activeExercises]);
+  const group = groups.find(entry => entry.id === selectedGroup);
+  const filtered = searchExercises(group?.exercises ?? activeExercises, searchTerm, group?.label);
+  const visibleExercises = filtered.slice(0, visibleCount);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-          <div className="relative flex-1 w-full max-w-md">
+       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative w-full flex-1 sm:min-w-56">
              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
              <input 
                type="text" 
-               placeholder="Tìm kiếm bài tập..." 
+               aria-label="Tìm kiếm bài tập"
+               placeholder="Tìm bài tập, nhóm cơ hoặc thiết bị..."
                value={searchTerm}
-               onChange={(e) => setSearchTerm(e.target.value)}
+               onChange={event => {
+                 setSearchTerm(event.target.value);
+                 setVisibleCount(PAGE_SIZE);
+               }}
                className="w-full bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-xl pl-10 pr-4 py-2.5 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] transition-colors"
              />
           </div>
+          <select aria-label="Nhóm cơ" value={selectedGroup} onChange={event => {
+            setSelectedGroup(event.target.value as MuscleGroupId | '');
+            setVisibleCount(PAGE_SIZE);
+          }} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-panel-bg)] px-3 py-2.5 text-sm">
+            <option value="">Tất cả nhóm cơ</option>
+            {groups.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+          </select>
           {onAdd && <button
             onClick={() => setShowAddModal(true)}
             className="flex items-center gap-2 bg-[var(--color-primary)] text-black font-semibold px-4 py-2.5 rounded-xl hover:bg-[var(--color-primary-dark)] transition-colors"
@@ -42,7 +55,7 @@ export default function ExerciseLibrary({ exercises, onAdd, onHide }: {
        </div>
 
        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map(ex => (
+          {visibleExercises.map(ex => (
             <Card key={ex.id} className="flex flex-col">
                <div className="flex items-start justify-between mb-3">
                   <div className="w-10 h-10 rounded-lg bg-[var(--color-app-bg)] border border-[var(--color-border)] flex items-center justify-center shrink-0">
@@ -54,7 +67,7 @@ export default function ExerciseLibrary({ exercises, onAdd, onHide }: {
                     </span>
                   )}
                </div>
-               <h4 className="font-bold text-lg mb-1">{ex.name}</h4>
+               <h4 className="mb-1 break-words text-lg font-bold">{ex.name}</h4>
                <p className="text-xs text-[var(--color-text-muted)] mb-4">{ex.primary_muscle} {ex.equipment ? `• ${ex.equipment}` : ''}</p>
                
                {ex.is_custom && onHide && <div className="mt-auto pt-4 border-t border-[var(--color-border)] flex gap-2 justify-end">
@@ -72,10 +85,20 @@ export default function ExerciseLibrary({ exercises, onAdd, onHide }: {
             </Card>
           ))}
        </div>
+
+       {filtered.length > visibleExercises.length && (
+         <div className="flex flex-wrap items-center justify-center gap-3">
+           <p className="text-sm text-[var(--color-text-muted)]">{visibleExercises.length} / {filtered.length} bài tập</p>
+           <button type="button" onClick={() => setVisibleCount(count => count + PAGE_SIZE)}
+             className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold hover:bg-[var(--color-card-hover)]">
+             Xem thêm
+           </button>
+         </div>
+       )}
        
        {filtered.length === 0 && (
          <div className="text-center py-20 text-[var(--color-text-muted)]">
-           <p>Không tìm thấy bài tập nào chứa "{searchTerm}".</p>
+           <p>Không tìm thấy bài tập phù hợp.</p>
          </div>
        )}
 
@@ -99,8 +122,8 @@ function AddExerciseModal({ onClose, onAdd }: { onClose: () => void, onAdd: (ex:
             <h3 id="custom-exercise-title" className="text-xl font-bold mb-6">Tạo Bài Tập Tùy Chỉnh</h3>
           <div className="space-y-4">
              <div>
-                <label className="block text-xs font-semibold text-[var(--color-text-muted)] mb-1">TÊN BÀI TẬP</label>
-                <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-[var(--color-app-bg)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm focus:border-[var(--color-primary)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]" />
+                <label htmlFor="custom-exercise-name" className="block text-xs font-semibold text-[var(--color-text-muted)] mb-1">TÊN BÀI TẬP (TIẾNG ANH)</label>
+                <input id="custom-exercise-name" value={name} onChange={e => setName(e.target.value)} className="w-full bg-[var(--color-app-bg)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm focus:border-[var(--color-primary)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]" />
              </div>
              <div>
                 <label className="block text-xs font-semibold text-[var(--color-text-muted)] mb-1">NHÓM CƠ CHÍNH</label>

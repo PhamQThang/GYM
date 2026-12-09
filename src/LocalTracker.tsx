@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import BottomNav from './components/BottomNav';
@@ -13,9 +13,9 @@ import { ROUTES, WORKOUT_TABS } from './lib/navigation';
 
 const Progress = lazy(() => import('./components/views/LocalProgress'));
 
-export default function LocalTracker() {
+export default function LocalTracker({ connection }: { connection?: ReactNode }) {
   return (
-    <DashboardLayout sidebar={<Sidebar />} header={<Header />} mobileNav={<BottomNav />}>
+    <DashboardLayout sidebar={<Sidebar />} header={<><Header />{connection}</>} mobileNav={<BottomNav />}>
       <Suspense fallback={<div className="flex items-center justify-center min-h-[50vh]"><div className="w-8 h-8 md:w-10 md:h-10 border-4 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin"></div></div>}>
         <Routes>
           <Route path={ROUTES.overview} element={<Overview />} />

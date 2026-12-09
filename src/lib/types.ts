@@ -12,6 +12,7 @@ export type TabId =
   | 'settings';
 
 export type WorkoutTabId = 'active' | 'program' | 'library';
+export type WorkoutScheduleMode = 'weekly' | 'rotation';
 
 export interface User {
   id: string;
@@ -42,6 +43,8 @@ export interface WorkoutProgram {
   name: string;
   phase: string;
   description: string;
+  is_archived?: boolean;
+  schedule_mode?: WorkoutScheduleMode;
   is_system: boolean;
   is_modified: boolean;
 }
@@ -51,11 +54,20 @@ export interface WorkoutDay {
   program_id: string;
   name: string;
   day_of_week: number;
+  order_index?: number;
   is_active: boolean;
   focus: string;
   notes: string;
   is_system: boolean;
   is_modified: boolean;
+}
+
+export type WorkoutDayFields = Pick<WorkoutDay, 'name' | 'day_of_week' | 'focus' | 'notes'>;
+
+export interface WorkoutScheduleOverride {
+  workout_day_id: string;
+  from_date: string;
+  to_date: string;
 }
 
 export interface Exercise {
@@ -76,11 +88,13 @@ export interface WorkoutExercise {
   id: string;
   workout_day_id: string;
   exercise_id: string;
+  fallback_exercise_id?: string;
   order_index: number;
   planned_sets: number;
   rep_range_min: number;
   rep_range_max: number;
   rest_seconds: number;
+  progression_increment_kg?: number;
   notes: string;
   is_active?: boolean;
   is_system: boolean;
@@ -91,11 +105,13 @@ export interface WorkoutSession {
   id: string;
   user_id: string;
   workout_day_id: string;
+  workout_day_name?: string;
   start_time: string;
   end_time?: string;
   status: WorkoutStatus;
   total_volume: number;
   loaded_planned_exercises?: string[];
+  exercise_substitutions?: Record<string, string>;
   note?: string;
 }
 
@@ -103,9 +119,11 @@ export interface WorkoutSet {
   id: string;
   session_id: string;
   workout_exercise_id: string;
+  exercise_id?: string;
   set_number: number;
   weight: number;
   reps: number;
+  is_extra?: boolean;
   /** @deprecated PR is derived from raw sets and must not be persisted. */
   is_pr?: boolean;
   status: SetStatus;

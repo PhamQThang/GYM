@@ -1,7 +1,9 @@
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../lib/store';
-import { calculateCalorieAdherence, calculateNutritionHistory, calculatePersonalRecords } from '../../lib/analytics';
+import { calculateCalorieAdherence, calculateNutritionHistory, calculatePersonalRecords, getTrackerDisplayUser } from '../../lib/analytics';
 import { initGlobalAudio } from '../../lib/notifications';
+import { getActiveWorkoutProgram, getSuggestedWorkoutDays } from '../../lib/workout-plans';
+import { ROUTES } from '../../lib/navigation';
 import Overview from './Overview';
 
 export default function LocalOverview() {
@@ -12,10 +14,13 @@ export default function LocalOverview() {
   const weightLogs = useAppStore((s) => s.weightLogs);
   const workoutDays = useAppStore((s) => s.workoutDays);
   const workoutExercises = useAppStore((s) => s.workoutExercises);
+  const workoutScheduleOverrides = useAppStore((s) => s.workoutScheduleOverrides);
   const exercises = useAppStore((s) => s.exercises);
   const workoutHistory = useAppStore((s) => s.workoutHistory);
   const setHistory = useAppStore((s) => s.setHistory);
   const programs = useAppStore((s) => s.programs);
+  const activeProgramId = useAppStore((s) => s.activeProgramId);
+  const activeSession = useAppStore((s) => s.activeSession);
   const startWorkout = useAppStore((s) => s.startWorkout);
   const logWeight = useAppStore((s) => s.logWeight);
 
@@ -24,8 +29,10 @@ export default function LocalOverview() {
   const adherence = calculateCalorieAdherence(mealItems, user);
 
   // ── Today's Workout ──────────────────────────────
-  const todayDow = new Date().getDay(); // 0=Sun, 1=Mon, ...
-  const todayDay = workoutDays.find(d => d.day_of_week === todayDow && d.is_active) ?? null;
+  const program = getActiveWorkoutProgram(programs, activeProgramId);
+  const todayDay = getSuggestedWorkoutDays(program, {
+    user, workoutDays, workoutExercises, workoutScheduleOverrides, workoutHistory, setHistory,
+  })[0] ?? null;
   const todayExercises = todayDay
     ? workoutExercises
         .filter(we => we.workout_day_id === todayDay.id && we.is_active !== false)
@@ -55,6 +62,14 @@ export default function LocalOverview() {
 
   // ── Hero: Start Workout ──────────────────────────
   const handleStartWorkout = () => {
+    if (activeSession) {
+      navigate('/workout');
+      return;
+    }
+    if (!program) {
+      navigate(ROUTES.workoutProgram);
+      return;
+    }
     if (!todayDay || !hasExercisesToday) return;
     initGlobalAudio();
     startWorkout(todayDay.id);
@@ -62,19 +77,22 @@ export default function LocalOverview() {
   };
 
   return <Overview
-    user={user}
-    programPhase={programs[0]?.phase ?? null}
+    user={getTrackerDisplayUser(user)}
+    programPhase={program?.phase ?? null}
     weightLogs={weightLogs}
     startWeight={weightLogs[0]?.weight ?? null}
     todayDay={todayDay}
+    workoutHeading={program?.schedule_mode === 'rotation' ? 'Buổi tập kế tiếp' : undefined}
     todayExerciseDefs={todayExerciseDefs}
     prMap={prMap}
     todayMacros={todayMacros}
-    adherence={adherence}
+    adherence={adherence.target > 0 ? adherence : { actual: adherence.actual, percentage: null, remaining: null }}
     mealCalories={mealCalories}
     consumedMealCount={consumedMealCount}
     onLogWeight={logWeight}
     onOpenNutrition={() => navigate('/nutrition')}
     onOpenWorkout={handleStartWorkout}
+    workoutActionLabel={activeSession ? 'Tiếp tục buổi tập' : !program ? 'Tạo giáo án' : undefined}
+    workoutEmptyTitle={program ? undefined : 'Chưa có giáo án'}
   />;
 }

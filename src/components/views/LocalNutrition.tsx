@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAppStore } from '../../lib/store';
-import { toLocalDateKey } from '../../lib/analytics';
+import { getTrackerDisplayUser, toLocalDateKey } from '../../lib/analytics';
 import Nutrition from './Nutrition';
 
 export default function LocalNutrition() {
@@ -27,6 +27,7 @@ export default function LocalNutrition() {
     ensureMealsForDate(selectedDate);
   }, [selectedDate, ensureMealsForDate]);
 
-  return <Nutrition {...{ selectedDate, setSelectedDate, user, foods, mealItems, addWater, logMealItem, completeMeal, removeMealItem, dailyWater }}
-    meals={todayMeals} waterTarget={4000} />;
+  return <Nutrition {...{ selectedDate, setSelectedDate, foods, mealItems, addWater, logMealItem, completeMeal, removeMealItem, dailyWater }}
+    user={getTrackerDisplayUser(user)} meals={todayMeals}
+    waterTarget={import.meta.env.VITE_PERSONAL_TRACKER_CLOUD === 'true' ? undefined : 4000} />;
 }

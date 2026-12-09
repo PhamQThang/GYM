@@ -42,6 +42,74 @@ describe('backup validation', () => {
     expect(result.data).not.toHaveProperty('resetApp');
   });
 
+  it('round-trips workout progression settings and extra set markers (TC8)', () => {
+    const payload = workoutFixture();
+    const plan = first(payload.data, 'workoutExercises');
+    plan.progression_increment_kg = 2.5;
+    plan.is_modified = true;
+    first(payload.data, 'setHistory').is_extra = true;
+    const result = parse(payload);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.workoutExercises[0]?.progression_increment_kg).toBe(2.5);
+      expect(result.data.setHistory[0]?.is_extra).toBe(true);
+    }
+    plan.progression_increment_kg = 0;
+    expect(parse(payload).success).toBe(false);
+  });
+
+  it('round-trips selected programs, moved dates, archived days, and substituted exercises (KH6)', () => {
+    const payload = workoutFixture();
+    payload.data.activeProgramId = 'prog-hyp-5x';
+    first(payload.data, 'programs').schedule_mode = 'weekly';
+    first(payload.data, 'workoutDays').order_index = 0;
+    (payload.data.workoutDays as Record<string, unknown>[]).find(day => day.id === 'day-pull')!.is_active = false;
+    payload.data.workoutScheduleOverrides = [{ workout_day_id: 'day-push', from_date: '2026-12-07', to_date: '2026-12-08' }];
+    first(payload.data, 'workoutHistory').exercise_substitutions = { 'we-push-1': 'ex-bench' };
+    first(payload.data, 'workoutHistory').workout_day_name = 'Push trước khi đổi tên';
+    first(payload.data, 'setHistory').exercise_id = 'ex-bench';
+
+    const result = parse(payload);
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data).toEqual(payload.data);
+
+    first(payload.data, 'setHistory').exercise_id = 'ex-leg-curl';
+    expect(parse(payload).success).toBe(false);
+    first(payload.data, 'setHistory').exercise_id = 'ex-bench';
+    payload.data.activeProgramId = 'missing-program';
+    expect(parse(payload).success).toBe(false);
+  });
+
+  it('fills selection and scheduling defaults for backups made before personal plans (KH6)', () => {
+    const payload = workoutFixture();
+    delete payload.data.activeProgramId;
+    delete payload.data.workoutScheduleOverrides;
+    const result = parse(payload);
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.activeProgramId).toBeNull();
+    expect(result.data.workoutScheduleOverrides).toEqual([]);
+    expect(result.data.programs[0]?.schedule_mode).toBeUndefined();
+    expect(result.data.setHistory[0]?.exercise_id).toBeUndefined();
+  });
+
+  it('restores a fallback including a hidden exercise and rejects invalid references (KH8)', () => {
+    const payload = workoutFixture();
+    const plan = first(payload.data, 'workoutExercises');
+    plan.fallback_exercise_id = 'ex-bench';
+    first(payload.data, 'exercises').is_active = false;
+    const result = parse(payload);
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data).toEqual(payload.data);
+
+    plan.fallback_exercise_id = plan.exercise_id;
+    expect(parse(payload).success).toBe(false);
+    plan.fallback_exercise_id = 'missing-exercise';
+    expect(parse(payload).success).toBe(false);
+    delete plan.fallback_exercise_id;
+    expect(parse(payload).success).toBe(true);
+  });
+
   it('keeps a valid active workout, sets, and running timer', () => {
     const payload = workoutFixture();
     const session = first(payload.data, 'workoutHistory');

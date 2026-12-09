@@ -85,7 +85,7 @@ export default function WorkoutHistory({ workoutHistory, setHistory, workoutDays
                       <Dumbbell className="w-5 h-5 text-[var(--color-primary)]" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-base leading-tight">{day?.name ?? 'Buổi Tập'}</h3>
+                      <h3 className="font-bold text-base leading-tight">{session.workout_day_name ?? day?.name ?? 'Buổi Tập'}</h3>
                       <p className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest mt-0.5">
                         {formatVietnamDate(session.start_time)}
                       </p>

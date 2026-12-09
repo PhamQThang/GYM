@@ -49,7 +49,7 @@ export default function WorkoutDetail({
           <History className="w-4 h-4" />
           <span>CHI TIẾT BUỔI TẬP • Chỉ Xem</span>
         </div>
-        <h2 className="text-3xl font-bold mb-1">{day?.name ?? 'Buổi Tập'}</h2>
+        <h2 className="text-3xl font-bold mb-1">{session.workout_day_name ?? day?.name ?? 'Buổi Tập'}</h2>
         <p className="text-sm text-[var(--color-text-muted)]">{formatVietnamDate(session.start_time)}</p>
         {session.note && <p className="mt-3 whitespace-pre-wrap break-words">{session.note}</p>}
       </div>
@@ -80,7 +80,8 @@ export default function WorkoutDetail({
       <div className="space-y-4">
         {sortedGroups.map(([weId, sets], index) => {
           const we = workoutExercises.find(w => w.id === weId);
-          const ex = exercises.find(e => e.id === we?.exercise_id);
+          const ex = exercises.find(e => e.id === (sets[0]?.exercise_id ?? we?.exercise_id));
+          const originalName = ex && we && ex.id !== we.exercise_id ? exercises.find(e => e.id === we.exercise_id)?.name : undefined;
           const exerciseName = ex?.name ?? 'Bài Tập';
           const muscleGroup = ex?.primary_muscle ?? '';
           const groupVolume = sets.reduce((acc, s) => acc + s.weight * s.reps, 0);
@@ -88,17 +89,18 @@ export default function WorkoutDetail({
           return (
             <div key={weId} className="bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-2xl overflow-hidden">
               {/* Exercise header */}
-              <div className="flex items-center justify-between p-5 bg-[var(--color-card-bg)] border-b border-[var(--color-border)]">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-xs font-bold text-blue-400">
+              <div className="flex items-center justify-between gap-3 p-5 bg-[var(--color-card-bg)] border-b border-[var(--color-border)]">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="w-10 h-10 shrink-0 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-xs font-bold text-blue-400">
                     {index + 1}
                   </div>
-                  <div>
+                  <div className="min-w-0 break-words">
                     <h4 className="font-bold text-base">{exerciseName}</h4>
+                    {originalName && <p className="text-xs text-[var(--color-text-muted)]">Thay cho {originalName}</p>}
                     <p className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest mt-0.5">{muscleGroup}</p>
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <div className="text-xs font-bold text-[var(--color-primary)]">{groupVolume.toLocaleString()} kg</div>
                   <div className="text-[10px] text-[var(--color-text-muted)]">{sets.length} hiệp</div>
                 </div>

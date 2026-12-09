@@ -1,4 +1,5 @@
 import type { Database } from '../database.types';
+import { getEnglishExerciseName } from '../exercise-names';
 import { readClientData, readClientLatestWorkout, readLinkedClient, type ClientScope } from './client-overview';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -16,7 +17,7 @@ export async function loadClientWorkout(api: SupabaseClient<Database>, scope: Cl
   ]);
   const plan = readClientData(assigned);
   const exercises = (readClientData(catalog) ?? []).map(row => ({
-    id: row.id, name: row.name, primary_muscle: row.primary_muscle, equipment: row.equipment ?? undefined,
+    id: row.id, name: getEnglishExerciseName(row.id, row.name), primary_muscle: row.primary_muscle, equipment: row.equipment ?? undefined,
     is_custom: row.pt_id !== null, is_active: row.is_active,
   }));
   const activeIds = new Set(exercises.filter(exercise => exercise.is_active).map(exercise => exercise.id));

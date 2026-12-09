@@ -55,3 +55,7 @@ jobs:
       - name: Verify invitation issue, revocation and acceptance
         run: |
           psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/004_verified_invitations.sql -f supabase/tests/004_verified_invitations.sql
+      - name: Verify private tracker ownership and revisions
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/006_personal_tracker_state.sql -f supabase/tests/006_personal_tracker_state.sql
+          psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/007_personal_tracker_demo.sql -f supabase/tests/007_personal_tracker_demo.sql
