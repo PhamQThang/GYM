@@ -3,3 +3,4 @@ export const buttonStyle = 'inline-flex min-h-11 items-center justify-center rou
 export const primaryButton = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-bold text-black hover:bg-[var(--color-primary-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] disabled:opacity-50';
 export const muted = 'text-[var(--color-text-muted)]';
 export const numberLabel = (value: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(value);
+export const mealCardId = (mealId: string) => 'meal-' + mealId;

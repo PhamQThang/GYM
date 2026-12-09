@@ -94,6 +94,25 @@ export function mealGrams(data: NutritionData, mealId: string) {
   });
 }
 
+function scheduledSeconds(time: string) {
+  const [clock, period] = time.split(' ');
+  const [hour = 0, minute = 0, second = 0] = clock!.split(':').map(Number);
+  const hour24 = period ? hour % 12 + (period === 'Sáng' ? 0 : 12) : hour;
+  return hour24 * 3600 + minute * 60 + second;
+}
+
+export function compareScheduledMeals(a: Meal, b: Meal) {
+  return scheduledSeconds(a.scheduled_time) - scheduledSeconds(b.scheduled_time);
+}
+
+export function getPendingPlannedMeals(data: NutritionData, date: string): { meal: Meal; lines: ReturnType<typeof mealGrams> }[] {
+  return data.meals.flatMap(meal => {
+    if (meal.date !== date || meal.status === 'SKIPPED' || meal.status === 'MISSING') return [];
+    const lines = mealGrams(data, meal.id).filter(line => line.units > 0);
+    return lines.length ? [{ meal, lines }] : [];
+  }).sort((a, b) => compareScheduledMeals(a.meal, b.meal));
+}
+
 export function freePortionUnits(portion: Portion, items: MealItem[]) {
   const eaten = items.reduce((sum, item) => item.portion_id === portion.id ? sum + Math.round((item.grams ?? 0) * 10) : sum, 0);
   return portion.units - portion.removed - eaten - portion.allocations.reduce((sum, row) => sum + row.units, 0);
@@ -262,13 +281,14 @@ export function applyMealAction(input: NutritionData, action: MealAction): Nutri
 
 export function summarizeNutritionDay(data: NutritionData, date: string, fallback?: AvailableMacros) {
   const meals = data.meals.filter(meal => meal.date === date);
+  const pendingMeals = getPendingPlannedMeals(data, date);
   const items = data.mealItems.filter(item => item.logged_at && toLocalDateKey(new Date(item.logged_at)) === date);
   const { totals: actual, unknown } = loggedMacros(items);
   const target = data.nutritionPlan.days[date] ?? fallback ?? { calories: null, protein: null, carbs: null, fat: null };
   const projected = { ...actual };
   const projectedUnknown = new Set(unknown);
-  for (const meal of meals) {
-    for (const line of mealGrams(data, meal.id)) {
+  for (const { lines } of pendingMeals) {
+    for (const line of lines) {
       const amounts = amountMacros(line.food, line.units / 10);
       for (const key of macroKeys) {
         const value = amounts[key];
@@ -279,8 +299,8 @@ export function summarizeNutritionDay(data: NutritionData, date: string, fallbac
   }
   const delta = (key: MacroKey) => target[key] === null || unknown.has(key) ? null : target[key] - actual[key];
   const remaining = { calories: delta('calories'), protein: delta('protein'), carbs: delta('carbs'), fat: delta('fat') };
-  const incomplete = date < toLocalDateKey(new Date()) && meals.some(meal =>
-    mealGrams(data, meal.id).length > 0 || (!Object.hasOwn(data.nutritionPlan.days, date) &&
-      (meal.status === 'PLANNED' || meal.status === 'MISSED') && !items.some(item => item.meal_id === meal.id)));
-  return { actual, target, remaining, projected, unknown, projectedUnknown, incomplete };
+  const incomplete = date < toLocalDateKey(new Date()) && (pendingMeals.length > 0 ||
+    (!Object.hasOwn(data.nutritionPlan.days, date) && meals.some(meal =>
+      (meal.status === 'PLANNED' || meal.status === 'MISSED') && !items.some(item => item.meal_id === meal.id))));
+  return { actual, target, remaining, projected, unknown, projectedUnknown, incomplete, pendingMeals };
 }

@@ -20,6 +20,70 @@ async function openNutrition(page: Page) {
   await page.goto('/nutrition');
 }
 
+for (const width of [390, 320, 1280]) {
+  test(`xem và dời phần ăn từ Tổng quan ở ${width}px`, async ({ page, context }) => {
+    const api = await mockTracker(context, { foods });
+    await page.setViewportSize({ width, height: 844 });
+    await openNutrition(page);
+    const pending = page.getByRole('region', { name: 'Còn theo kế hoạch' });
+    await expect(pending).toBeHidden();
+    await page.getByRole('button', { name: 'Dùng meal plan 3 bữa' }).click();
+    await mealCard(page, 'Bữa trưa').getByRole('button', { name: 'Ăn đúng kế hoạch' }).click();
+    await expect.poll(() => api.current()?.data.mealItems.length).toBe(5);
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Xem phần ăn còn lại' }).click();
+    await expect(page.getByLabel('Ngày dinh dưỡng')).toHaveValue(today);
+    const breakfastLink = pending.getByRole('link', { name: /Bữa sáng/ });
+    const breakfast = mealCard(page, 'Bữa sáng');
+    const dinner = mealCard(page, 'Bữa tối');
+    const remainingDinner = pending.getByRole('listitem').filter({ has: page.getByRole('link', { name: /Bữa tối/ }) });
+    await expect(pending.getByRole('link', { name: /Bữa trưa/ })).toBeHidden();
+    await expect(remainingDinner).toContainText('300 g');
+    const kcal = page.getByRole('row', { name: /^Kcal/ });
+    await expect(kcal.getByRole('cell').first()).toHaveText('1.185,3 kcal');
+    await expect(kcal.getByRole('cell').last()).toHaveText('2.438,6 kcal');
+    await breakfastLink.focus();
+    await breakfastLink.press('Enter');
+    await expect(breakfast).toBeFocused();
+    await breakfast.getByRole('button', { name: 'Dời hoặc chia' }).click();
+    await page.getByRole('combobox', { name: 'Bữa đích', exact: true }).selectOption({ label: 'Bữa tối' });
+    await page.getByRole('button', { name: 'Chuyển phần đã chọn' }).click();
+    await expect(breakfastLink).toBeHidden();
+    await expect(remainingDinner).toContainText('500 g');
+    await expect(kcal.getByRole('cell').first()).toHaveText('1.185,3 kcal');
+    await expect(kcal.getByRole('cell').last()).toHaveText('2.438,6 kcal');
+
+    await dinner.getByRole('button', { name: 'Sửa lượng ăn' }).click();
+    const amounts = page.getByRole('textbox', { name: /Số gam/ });
+    for (const input of await amounts.all()) await input.fill('0');
+    await page.getByRole('textbox', { name: /Số gam Cơm trắng/ }).first().fill('50');
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await expect(remainingDinner).toContainText('450 g');
+    await expect(kcal.getByRole('cell').first()).toHaveText('1.250,3 kcal');
+    await expect(kcal.getByRole('cell').last()).toHaveText('2.438,6 kcal');
+
+    await dinner.getByRole('button', { name: 'Ăn thêm hoặc ăn thay' }).click();
+    await page.getByLabel('Nhập nhanh theo số liệu biết được').check();
+    await page.getByLabel('Tên món').fill('Món ăn thêm chưa rõ chất béo');
+    await page.getByLabel('Kcal', { exact: true }).fill('100');
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await expect.poll(() => api.current()?.data.mealItems.length).toBe(7);
+    await page.reload();
+    await expect(breakfastLink).toBeHidden();
+    await expect(remainingDinner).toContainText('450 g');
+    await expect(dinner).toContainText('Đã ăn một phần');
+    const fat = page.getByRole('row', { name: /^Fat/ });
+    await expect(fat.getByRole('cell').first()).toHaveText(/^≥ /);
+    await expect(fat.getByRole('cell').last()).toHaveText(/^≥ /);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    await dinner.getByRole('button', { name: 'Ăn đúng kế hoạch' }).click();
+    await expect(pending).toContainText('Đã xử lý hết phần đã xếp bữa');
+  });
+}
+
 test('dời và chia meal prep, ghi bữa thay và ghi bù qua một lần tải lại', async ({ page, context }) => {
   const api = await mockTracker(context, { foods });
   const meal = (name: string) => mealCard(page, name);

@@ -2,12 +2,11 @@ import type { Meal, MealItem } from '../../tracker/model/types';
 import { amountMacros, mealGrams, type NutritionData } from '../model/meal-planning';
 import { loggedMacros, macroKeys, type AvailableMacros } from '../model/macro-values';
 import type { EditMeal } from './MealEditor';
-import { buttonStyle, muted, numberLabel, primaryButton } from './nutrition-ui';
+import { buttonStyle, mealCardId, muted, numberLabel, primaryButton } from './nutrition-ui';
 
 type Props = {
   meal: Meal;
   data: NutritionData;
-  next: boolean;
   isPast: boolean;
   canLog: boolean;
   onEdit: (editor: EditMeal) => void;
@@ -21,7 +20,7 @@ function macroLine(values: AvailableMacros) {
   return [amount(calories, 'kcal'), 'Protein ' + amount(protein, 'g'), 'Carb ' + amount(carbs, 'g'), 'Fat ' + amount(fat, 'g')].join(' · ');
 }
 
-export default function MealCard({ meal, data, next, isPast, canLog, onEdit, onConfirm, onClose, onRemove }: Props) {
+export default function MealCard({ meal, data, isPast, canLog, onEdit, onConfirm, onClose, onRemove }: Props) {
   const planned = mealGrams(data, meal.id);
   const logged = data.mealItems.filter(item => item.meal_id === meal.id && item.logged_at);
   const plannedAmounts = planned.map(line => amountMacros(line.food, line.units / 10));
@@ -39,18 +38,18 @@ export default function MealCard({ meal, data, next, isPast, canLog, onEdit, onC
       : logged.length ? planned.length ? 'Đã ăn một phần' : 'Đã ghi'
         : wasMoved && !planned.length ? 'Đã dời'
           : isPast ? 'Chưa ghi' : 'Dự kiến';
-  return <article className={`rounded-xl border bg-[var(--color-card-bg)] p-4 sm:p-5 ${next ? 'border-[var(--color-primary)]/45' : 'border-[var(--color-border)]'}`}>
+  return <article id={mealCardId(meal.id)} tabIndex={-1}
+    className="scroll-mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] sm:p-5">
     <header className="flex flex-wrap items-start justify-between gap-2">
-      <div>
-        {next && <p className="mb-1 text-sm font-semibold text-[var(--color-primary)]">Bữa kế tiếp</p>}
-        <h2 className={next ? 'text-2xl font-semibold' : 'text-lg font-semibold'}>{meal.name}</h2>
+      <div className="min-w-0 [overflow-wrap:anywhere]">
+        <h2 className="text-lg font-semibold">{meal.name}</h2>
         <p className={`text-sm ${muted}`}>{meal.scheduled_time.split(' • ')[0]}</p>
       </div>
       <p className={`text-sm ${muted}`}>{label}</p>
     </header>
     {!!planned.length && <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
       {planned.map(line => <li key={line.id} className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
-        <span>{line.food.name}{line.food.estimated && <span className={`ml-2 text-xs ${muted}`}>Ước tính</span>}
+        <span className="min-w-0 [overflow-wrap:anywhere]">{line.food.name}{line.food.estimated && <span className={`ml-2 text-xs ${muted}`}>Ước tính</span>}
           <button type="button" className="block min-h-9 text-xs font-semibold text-[var(--color-primary)] underline-offset-4 hover:underline"
             aria-label={`Đổi món ${line.food.name}`}
             onClick={() => onEdit({ type: 'replace', meal, name: line.food.name, portionId: line.id, available: line.units })}>Đổi món</button>

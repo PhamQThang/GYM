@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Droplets } from 'lucide-react';
+import { CalendarDays, ChevronRight, Droplets } from 'lucide-react';
 import { formatVietnamShortDate, toLocalDateKey } from '../../tracker/model/analytics';
-import { freePortionUnits, macroKeys, summarizeNutritionDay, targetsFromUser, type FoodBasis, type MealAction, type MealPrep, type NutritionData } from '../model/meal-planning';
+import { compareScheduledMeals, freePortionUnits, macroKeys, summarizeNutritionDay, targetsFromUser, type FoodBasis, type MealAction, type MealPrep, type NutritionData } from '../model/meal-planning';
 import { createPersonalMealPrep } from '../model/meal-prep';
 import type { Meal, MealItem, User } from '../../tracker/model/types';
 import MealCard from './MealCard';
 import MealEditor, { type EditMeal } from './MealEditor';
 import MealTemplateEditor from './MealTemplateEditor';
-import { buttonStyle, inputStyle, muted, numberLabel, primaryButton } from './nutrition-ui';
+import { buttonStyle, inputStyle, mealCardId, muted, numberLabel, primaryButton } from './nutrition-ui';
 
 type Props = {
   selectedDate: string;
@@ -48,11 +48,9 @@ export default function Nutrition({
   const isPrepared = Object.hasOwn(data.nutritionPlan.days, selectedDate);
   const summary = summarizeNutritionDay(data, selectedDate, targetsFromUser(user));
   const meals = data.meals.filter(row => row.date === selectedDate &&
-    (!isPrepared || row.id.startsWith('prep-template-') || data.mealItems.some(item => item.meal_id === row.id)))
-    .sort((a, b) => a.scheduled_time.localeCompare(b.scheduled_time));
-  const next = !past ? meals.find(meal => data.nutritionPlan.portions.some(portion =>
-    portion.allocations.some(row => row.mealId === meal.id))) : undefined;
-  const displayMeals = next ? [next, ...meals.filter(meal => meal.id !== next.id)] : meals;
+    (!isPrepared || row.id.startsWith('prep-template-') || data.mealItems.some(item => item.meal_id === row.id)
+      || summary.pendingMeals.some(({ meal }) => meal.id === row.id)))
+    .sort(compareScheduledMeals);
   const foods = [...new Map([...catalog, ...data.nutritionPlan.portions.map(p => p.food)].map(food => [food.id, food])).values()];
   const free = data.nutritionPlan.portions.flatMap(portion => {
     const units = freePortionUnits(portion, data.mealItems);
@@ -128,13 +126,41 @@ export default function Nutrition({
     {editProps && <MealEditor key={editor?.type + '-' + editor?.meal.id + '-' + (editor?.type === 'edit' ? editor.item.id : '')} {...editProps} />}
     </div>}
 
-    {next && <MealCard meal={next} data={data} next isPast={past} canLog={canLog} onEdit={setEditor}
-      onConfirm={meal => run(() => confirmMeal(meal.id))} onClose={closeMeal} onRemove={removeItem} />}
+    {(isPrepared || summary.pendingMeals.length > 0) && <section aria-labelledby="pending-meals"
+      className="rounded-xl border border-[var(--color-primary)]/35 bg-[var(--color-card-bg)] p-3 sm:p-5">
+      <h2 id="pending-meals" className="font-semibold">Còn theo kế hoạch</h2>
+      {summary.pendingMeals.length === 0
+        ? <p className={`mt-2 text-sm ${muted}`}>Đã xử lý hết phần đã xếp bữa</p>
+        : <ul className="mt-2 divide-y divide-[var(--color-border)]">
+          {summary.pendingMeals.map(({ meal, lines }) => {
+            const totals = new Map<string, { name: string; units: number }>();
+            for (const { food, units } of lines) {
+              const existing = totals.get(food.id);
+              if (existing) existing.units += units;
+              else totals.set(food.id, { name: food.name, units });
+            }
+            return <li key={meal.id} className="pb-3 last:pb-0">
+              <a href={'#' + encodeURIComponent(mealCardId(meal.id))}
+                className="flex min-h-11 flex-wrap items-center gap-x-2 rounded-lg py-2 text-sm font-semibold text-[var(--color-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{meal.name}</span>
+                <span className={`text-xs font-normal tabular-nums ${muted}`}>{meal.scheduled_time.split(' • ')[0]}</span>
+                <ChevronRight aria-hidden className="ml-auto size-4 shrink-0" />
+              </a>
+              <ul className="grid gap-x-5 gap-y-1 text-sm sm:grid-cols-2">
+                {[...totals].map(([id, { name, units }]) => <li key={id} className="flex justify-between gap-2">
+                  <span className={`min-w-0 [overflow-wrap:anywhere] ${muted}`}>{name}</span>
+                  <span className="shrink-0 tabular-nums">{numberLabel(units / 10)} g</span>
+                </li>)}
+              </ul>
+            </li>;
+          })}
+        </ul>}
+    </section>}
 
     <section aria-label="Tổng dinh dưỡng ngày" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3 sm:p-5">
       <h2 className="mb-2 font-semibold">Tổng trong ngày</h2>
       <table className="w-full table-fixed text-left text-xs tabular-nums sm:text-sm">
-        <thead className={muted}><tr><th scope="col" className="w-[31%] py-2">Chỉ số</th><th scope="col">Đã ăn</th><th scope="col">So mục tiêu</th><th scope="col">Dự kiến</th></tr></thead>
+        <thead className={muted}><tr><th scope="col" className="w-[19%] py-2">Chỉ số</th><th scope="col" className="w-[24%]">Đã ăn</th><th scope="col" className="w-[26%]">So mục tiêu</th><th scope="col">Dự kiến nếu ăn hết</th></tr></thead>
         <tbody className="divide-y divide-[var(--color-border)] border-t border-[var(--color-border)]">
           {macroKeys.map(key => {
             const delta = summary.remaining[key];
@@ -148,6 +174,7 @@ export default function Nutrition({
           })}
         </tbody>
       </table>
+      <p className={`mt-2 text-sm ${muted}`}>Dự kiến gồm lượng đã ghi và phần còn xếp bữa.</p>
       {summary.incomplete && <p className={'mt-2 text-sm ' + muted}>Nhật ký ngày này chưa đầy đủ. Phần chênh lệch tính theo lượng đã ghi.</p>}
       {summary.unknown.size > 0 && <p className={'mt-2 text-sm ' + muted}>Một số món còn thiếu chỉ số dinh dưỡng.</p>}
       {data.nutritionPlan.setup?.reference && <p className={'mt-2 text-sm ' + muted}>Mốc từ meal plan gốc · 2.418 kcal · P 183,3 g · C 300,6 g · F 53,7 g</p>}
@@ -155,12 +182,12 @@ export default function Nutrition({
 
     <section className="grid gap-3" aria-label="Các bữa trong ngày">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{next ? 'Các bữa khác' : 'Các bữa trong ngày'}</h2>
+        <h2 className="text-lg font-semibold">Các bữa trong ngày</h2>
         {data.nutritionPlan.setup && !editTemplate && <button type="button" className={buttonStyle} onClick={() => setEditTemplate(true)}>Sửa meal mẫu</button>}
       </div>
       {!isPrepared && !past && data.nutritionPlan.setup && <button type="button" className={buttonStyle + ' justify-self-start'} onClick={() => run(createDay)}>Tạo kế hoạch ngày này</button>}
       {!meals.length && canLog && <button type="button" className={buttonStyle + ' justify-self-start'} onClick={() => run(addLogSlots)}>Mở bữa để ghi</button>}
-      {displayMeals.filter(meal => meal.id !== next?.id).map(meal => <MealCard key={meal.id} meal={meal} data={data} next={false}
+      {meals.map(meal => <MealCard key={meal.id} meal={meal} data={data}
         isPast={past} canLog={canLog} onEdit={setEditor} onConfirm={row => run(() => confirmMeal(row.id))}
         onClose={closeMeal} onRemove={removeItem} />)}
     </section>

@@ -105,7 +105,8 @@ export default function TrackerOverview() {
     mealCalories={mealCalories}
     consumedMealCount={consumedMealCount}
     onLogWeight={logWeight}
-    onOpenNutrition={() => navigate('/nutrition')}
+    onOpenNutrition={() => navigate(ROUTES.nutrition)}
+    nutritionActionLabel={nutrition.pendingMeals.length ? 'Xem phần ăn còn lại' : undefined}
     onOpenWorkout={handleStartWorkout}
     workoutActionLabel={activeSession ? 'Tiếp tục buổi tập' : !program ? 'Gợi ý giáo án' : undefined}
     workoutEmptyTitle={program ? undefined : 'Chưa có giáo án'}
