@@ -88,7 +88,7 @@ Frontend vẫn là ứng dụng single-user dùng mock user + seed + Zustand per
 
 ### P0-03 — Audit và củng cố schema Supabase
 
-**Files:** `supabase/001_schema.sql`, `supabase/002_migration.sql`; bổ sung migration tuần tự mới (chọn số sau migration mới nhất), `supabase/tests/`.
+**Files:** `supabase/001_schema.sql`, `supabase/002_migration.sql`, `tests/database/`. Bổ sung migration tuần tự mới sau migration mới nhất.
 
 - [ ] Không sửa migration đã áp dụng. Kiểm tra migration history thực tế trên môi trường dev trước.
 - [ ] Review tất cả bảng và views hiện có, nhất là `profiles`, `clients`, `programs`, `program_days`, `program_exercises`, `workout_logs`, `workout_sets`, `nutrition_profiles`, `training_sessions`, `client_packages`, `payments`, `body_metrics`, `daily_water`, `meal_slots`.
@@ -366,7 +366,9 @@ supabase/
   001_schema.sql            # lịch sử hiện có
   002_migration.sql         # lịch sử hiện có
   ...                       # migration mới, số thứ tự không trùng
-  tests/
+tests/
+  unit/
+  database/
 docs/
   data-model.md
   product-rules.md

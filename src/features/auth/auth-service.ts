@@ -26,8 +26,7 @@ export function createAuthService(client: SupabaseClient<Database>): AuthService
     async getSession() {
       if (!initialized) {
         initialized = true;
-        // SDK consumes recovery/invite callback credentials before we remove them
-        // from the address bar. Custom invitation #token is deliberately untouched.
+        // Let the SDK consume callback credentials before removing them from the address bar.
         const { error } = await client.auth.initialize();
         cleanAuthCallbackUrl();
         if (error) throw new Error('Liên kết xác thực không hợp lệ hoặc đã hết hạn. Vui lòng yêu cầu liên kết mới.');
@@ -67,13 +66,6 @@ export function createAuthService(client: SupabaseClient<Database>): AuthService
       });
       if (error) throw error;
     },
-    async signUpForInvitation(email, password) {
-      const { error } = await client.auth.signUp({
-        email: email.trim(), password,
-        options: { emailRedirectTo: new URL('/auth/callback', window.location.origin).href },
-      });
-      if (error) throw error;
-    },
     async signOut() {
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw new Error('Đã khóa giao diện tài khoản nhưng chưa xác nhận thu hồi phiên trên máy chủ. Vui lòng thử đăng xuất lại.');
@@ -87,12 +79,6 @@ export function createAuthService(client: SupabaseClient<Database>): AuthService
     async updatePassword(password) {
       const { error } = await client.auth.updateUser({ password });
       if (error) throw error;
-    },
-    async acceptInvitation(token) {
-      const { data, error } = await client.rpc('accept_client_invitation', { p_token: token });
-      // Do not surface Postgres details that may contain invitation identifiers.
-      if (error || !data) throw new Error('Không thể nhận lời mời. Kiểm tra email đã xác minh, thời hạn và trạng thái lời mời.');
-      return data;
     },
   };
 }

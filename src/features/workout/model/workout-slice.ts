@@ -4,6 +4,8 @@ import { EXERCISE_CATALOG, SEED_PROGRAM, SEED_WORKOUT_DAYS, SEED_WORKOUT_EXERCIS
 import type { TrackerEditorState } from '../../tracker/model/tracker-store';
 import type { Exercise, WorkoutSession, WorkoutSet, WorkoutProgram, WorkoutDay, WorkoutDayFields, WorkoutExercise, WorkoutScheduleMode, WorkoutScheduleOverride } from '../../tracker/model/types';
 import { getProgressionSuggestion } from './workout-progression';
+import { getPlannedSetCounts } from './workout-adherence';
+import { suggestStarterPlan, type StarterPlanPreferences } from './starter-plan';
 import { isValidSetInput, isValidWorkoutPlan } from './workout-validation';
 import { getProgramDays, getSessionExerciseId, getWorkoutDateWeekday, getWorkoutFallbackExercise, shouldArchiveWorkoutProgram } from './workout-plans';
 
@@ -58,6 +60,7 @@ export interface WorkoutState {
   hideExercise: (id: string) => void;
 
   createWorkoutProgram: (name: string, sourceId?: string) => string | undefined;
+  createStarterProgram: (preferences: StarterPlanPreferences) => { programId: string; firstDayId: string } | undefined;
   renameWorkoutProgram: (programId: string, name: string) => void;
   selectWorkoutProgram: (programId: string) => void;
   removeWorkoutProgram: (programId: string) => void;
@@ -124,7 +127,7 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
 
   // Workout
   startWorkout: (workoutDayId) => {
-    const { activeSession, workoutDays, user } = get();
+    const { activeSession, workoutDays, workoutExercises, user } = get();
     if (activeSession) return;
     const day = workoutDays.find(entry => entry.id === workoutDayId);
     const sessionId = 'session-' + crypto.randomUUID();
@@ -137,14 +140,15 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
         start_time: new Date().toISOString(),
         status: 'IN_PROGRESS',
         total_volume: 0,
-          loaded_planned_exercises: [],
-        },
+        planned_set_counts: getPlannedSetCounts(workoutDayId, workoutExercises),
+        loaded_planned_exercises: [],
+      },
       activeSets: [],
     });
   },
 
   endWorkout: () => {
-    const { activeSession, activeSets } = get();
+    const { activeSession, activeSets, workoutExercises } = get();
     if (!activeSession || activeSession.status !== 'IN_PROGRESS') return;
 
     const completedSets = activeSets.filter(s => s.status === 'COMPLETED');
@@ -160,6 +164,7 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
     set({
       activeSession: {
         ...activeSession,
+        planned_set_counts: activeSession.planned_set_counts ?? getPlannedSetCounts(activeSession.workout_day_id, workoutExercises),
         end_time: new Date().toISOString(),
         status: 'REVIEWING',
         total_volume: Math.round(sessionVolume),
@@ -170,13 +175,14 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
   },
 
   saveWorkout: () => {
-    const { activeSession, activeSets, workoutHistory, setHistory } = get();
+    const { activeSession, activeSets, workoutHistory, setHistory, workoutExercises } = get();
     if (!activeSession || activeSession.status !== 'REVIEWING') return;
 
     const completedSets = activeSets.filter(s => s.status === 'COMPLETED');
 
     const completedSession: WorkoutSession = {
       ...activeSession,
+      planned_set_counts: activeSession.planned_set_counts ?? getPlannedSetCounts(activeSession.workout_day_id, workoutExercises),
       status: 'COMPLETED'
     };
 
@@ -203,8 +209,10 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
 
     const exerciseId = getSessionExerciseId(activeSession, we);
     const historicalSets = get().getLastSessionSets(exerciseId, we.id);
+    const plannedCounts = activeSession.planned_set_counts;
+    const plannedCount = plannedCounts && Object.hasOwn(plannedCounts, we.id) ? plannedCounts[we.id] : undefined;
 
-    const newSets: WorkoutSet[] = Array.from({ length: we.planned_sets }).map((_, idx) => {
+    const newSets: WorkoutSet[] = Array.from({ length: plannedCount ?? we.planned_sets }).map((_, idx) => {
       let weight = 0;
       let reps = we.rep_range_max;
 
@@ -218,6 +226,7 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
         session_id: activeSession.id,
         workout_exercise_id: we.id,
         ...(exerciseId !== we.exercise_id ? { exercise_id: exerciseId } : {}),
+        ...(plannedCounts && plannedCount === undefined ? { is_extra: true } : {}),
         set_number: idx + 1,
         weight,
         reps,
@@ -420,6 +429,36 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
   hideExercise: (id) => set((state) => ({
     exercises: state.exercises.map(e => e.id === id ? { ...e, is_active: false, is_modified: true } : e)
   })),
+
+  createStarterProgram: (preferences) => {
+    const state = get();
+    const plan = suggestStarterPlan(preferences, state.exercises);
+    if (!plan) return;
+
+    const programId = 'prog-' + crypto.randomUUID();
+    const program: WorkoutProgram = {
+      id: programId, name: plan.name, phase: plan.phase, description: 'Giáo án gợi ý',
+      schedule_mode: 'rotation', is_system: false, is_modified: true,
+    };
+    const days: WorkoutDay[] = plan.days.map(({ name, focus, notes, day_of_week }, index) => ({
+      id: 'wd-' + crypto.randomUUID(), program_id: programId, order_index: index,
+      name, focus, notes, day_of_week, is_active: true, is_system: false, is_modified: true,
+    }));
+    const firstDay = days[0];
+    if (!firstDay) return;
+    const slots: WorkoutExercise[] = days.flatMap((day, dayIndex) =>
+      (plan.days[dayIndex]?.exercises ?? []).map((exercise, order_index) => ({
+        ...plan.prescription, id: 'we-' + crypto.randomUUID(), workout_day_id: day.id,
+        exercise_id: exercise.id, order_index, notes: '', is_active: true, is_system: false, is_modified: true,
+      })),
+    );
+
+    set({
+      programs: [...state.programs, program], activeProgramId: programId,
+      workoutDays: [...state.workoutDays, ...days], workoutExercises: [...state.workoutExercises, ...slots],
+    });
+    return { programId, firstDayId: firstDay.id };
+  },
 
   createWorkoutProgram: (name, sourceId) => {
     const { programs, workoutDays, workoutExercises } = get();

@@ -53,7 +53,7 @@ try {
         $env:GYM_LOCAL_URL = $localValues.API_URL
         $env:GYM_LOCAL_ANON_KEY = $localValues.ANON_KEY
         $env:GYM_LOCAL_SERVICE_KEY = $localValues.SERVICE_ROLE_KEY
-        & node scripts/local-auth-smoke.mjs
+        & node tests/database/local-auth-smoke.mjs
     } else {
         & node node_modules/vite/bin/vite.js --host 127.0.0.1 --port $Port --strictPort
     }

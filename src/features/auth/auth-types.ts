@@ -7,9 +7,7 @@ export interface AuthState {
   status: AuthStatus;
   session: Session | null;
   profile: AuthProfile | null;
-  clientId: string | null;
   error: string | null;
-  disabledReason: 'feature-disabled' | 'account-disabled' | null;
 }
 
 export interface AuthService {
@@ -18,21 +16,16 @@ export interface AuthService {
   loadIdentity(userId: string, signal: AbortSignal): Promise<{ profile: AuthProfile | null; client: ClientLink | null }>;
   signIn(email: string, password: string): Promise<Session>;
   signInWithGoogle(): Promise<void>;
-  signUpForInvitation(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   requestPasswordReset(email: string, redirectTo?: string): Promise<void>;
   updatePassword(password: string): Promise<void>;
-  acceptInvitation(token: string): Promise<string>;
 }
 
 export interface AuthActions {
   signIn(email: string, password: string): Promise<void>;
   signInWithGoogle(): Promise<void>;
-  signUpForInvitation(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   requestPasswordReset(email: string, redirectTo?: string): Promise<void>;
   updatePassword(password: string): Promise<void>;
-  acceptInvitation(token: string): Promise<void>;
-  refreshProfile(): Promise<void>;
 }
 export type AuthContextValue = AuthActions & { state: AuthState };

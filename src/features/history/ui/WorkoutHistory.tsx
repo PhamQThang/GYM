@@ -39,7 +39,7 @@ export default function WorkoutHistory({ workoutHistory, setHistory, workoutDays
           </div>
           <h2 className="text-3xl font-bold mb-2">Lịch Sử Tập Luyện</h2>
           <p className="text-sm text-[var(--color-text-muted)]">
-            {completed.length} buổi tập hoàn thành được lưu trong hệ thống
+            {completed.length} buổi tập đã hoàn thành
           </p>
         </div>
       </div>

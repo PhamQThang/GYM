@@ -1,16 +1,19 @@
-import { CheckCircle2, TrendingUp, Dumbbell, History, ArrowRight, Save, Trash2, List } from 'lucide-react';
+import { CheckCircle2, CloudUpload, TrendingUp, Dumbbell, History, ArrowRight, Save, Trash2, List } from 'lucide-react';
 import { useTrackerStore } from '../../tracker/model/tracker-store';
 import { derivePRsInSession, e1RM } from '../../tracker/model/analytics';
 import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { ROUTES } from '../../../shared/routing/navigation';
 import { WorkoutSet } from '../../tracker/model/types';
+import type { TrackerSyncStatus } from '../../tracker/model/tracker-sync';
+import { getWorkoutAdherence } from '../model/workout-adherence';
 
 interface WorkoutSummaryProps {
   onClose: () => void;
+  syncStatus: TrackerSyncStatus;
 }
 
-export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
+export default function WorkoutSummary({ onClose, syncStatus }: WorkoutSummaryProps) {
   const activeSession = useTrackerStore((s) => s.activeSession);
   const activeSets = useTrackerStore((s) => s.activeSets);
   const workoutHistory = useTrackerStore((s) => s.workoutHistory);
@@ -21,30 +24,29 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
   const discardWorkout = useTrackerStore((s) => s.discardWorkout);
   const navigate = useNavigate();
 
-  const [isSaved, setIsSaved] = useState(false);
+  const [recordedSessionId, setRecordedSessionId] = useState<string>();
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  const isRecorded = recordedSessionId !== undefined;
+  const isSynced = isRecorded && syncStatus === 'saved';
+  const displaySession = isRecorded ? workoutHistory.find(session => session.id === recordedSessionId) : activeSession;
 
-  // Auto close if there's no active session and we haven't just saved
   useEffect(() => {
-    if (!activeSession && !isSaved) {
-       onClose();
-    }
-  }, [activeSession, isSaved, onClose]);
-
-  const displaySession = isSaved ? workoutHistory[workoutHistory.length - 1] : activeSession;
+    if (!displaySession || (!isRecorded && displaySession.status !== 'REVIEWING')) onClose();
+  }, [displaySession, isRecorded, onClose]);
 
   if (!displaySession) return null;
-  if (!isSaved && displaySession.status !== 'REVIEWING') {
+  if (!isRecorded && displaySession.status !== 'REVIEWING') {
       return null;
   }
 
-  const displaySets = isSaved
+  const displaySets = isRecorded
     ? setHistory.filter(s => s.session_id === displaySession.id)
     : activeSets;
 
   const handleSave = () => {
+     if (activeSession?.status !== 'REVIEWING') return;
      saveWorkout();
-     setIsSaved(true);
+     setRecordedSessionId(activeSession.id);
   };
 
   const handleDiscard = () => {
@@ -53,7 +55,7 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
   };
 
   const handleOverview = () => {
-     if (!isSaved) {
+     if (!isRecorded) {
         setShowDiscardConfirm(true);
      } else {
         onClose();
@@ -62,7 +64,7 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
   };
 
   const handleHistory = () => {
-     if (isSaved) {
+     if (isRecorded) {
         onClose();
         navigate(ROUTES.history);
      }
@@ -77,9 +79,9 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
   const completedSets = displaySets.filter(s => s.status === 'COMPLETED');
   const prSetIds = derivePRsInSession(completedSets, setHistory, workoutExercises);
   const prCount = prSetIds.size;
-  const adherencePct = displaySets.length > 0
-    ? Math.round((completedSets.length / displaySets.length) * 100)
-    : 100;
+  const adherence = getWorkoutAdherence(displaySession, displaySets);
+  const title = isSynced ? 'Đã lưu buổi tập' : isRecorded ? 'Buổi tập chờ đồng bộ' : 'Đánh Giá Buổi Tập';
+  const StatusIcon = isSynced ? CheckCircle2 : isRecorded ? CloudUpload : List;
 
   // Exercise Breakdown
   const weGroup = new Map<string, WorkoutSet[]>();
@@ -117,7 +119,7 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
          exerciseName: ex ? ex.name : 'Unknown Exercise',
          originalName,
          completedSets: compSets.length,
-         plannedSets: we.planned_sets,
+         plannedSets: displaySession.planned_set_counts?.[weId] ?? we.planned_sets,
          totalVolume: Math.round(vol),
          bestSet,
          isPR
@@ -142,12 +144,14 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
        )}
 
        <div className="bg-[var(--color-panel-bg)] rounded-3xl p-8 border border-[var(--color-border)] shadow-2xl flex flex-col items-center justify-center text-center mt-6">
-          <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-6 border-4 ${isSaved ? 'bg-[var(--color-primary)]/20 border-[var(--color-primary)]/30' : 'bg-yellow-500/20 border-yellow-500/30'}`}>
-             {isSaved ? <CheckCircle2 className="w-10 h-10 text-[var(--color-primary)]" /> : <List className="w-10 h-10 text-yellow-500" />}
+          <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-6 border-4 ${isSynced ? 'bg-[var(--color-primary)]/20 border-[var(--color-primary)]/30 text-[var(--color-primary)]' : 'bg-yellow-500/20 border-yellow-500/30 text-yellow-500'}`}>
+             <StatusIcon className="w-10 h-10" />
           </div>
-          <h2 className="text-4xl font-bold mb-2">{isSaved ? 'Đã Lưu Buổi Tập' : 'Đánh Giá Buổi Tập'}</h2>
+          <h2 className="text-4xl font-bold mb-2" aria-live="polite">{title}</h2>
           <p className="text-[var(--color-text-muted)] text-lg">
-             {isSaved ? 'Tuyệt vời, bạn đã xuất sắc ghi nhận khối lượng tập hôm nay.' : 'Kiểm tra lại kết quả trước khi lưu vào lịch sử.'}
+             {isSynced ? 'Buổi tập đã đồng bộ lên Supabase.' : isRecorded
+               ? 'Xem trạng thái đồng bộ ở đầu trang.'
+               : 'Kiểm tra lại kết quả trước khi lưu vào lịch sử.'}
           </p>
        </div>
 
@@ -169,8 +173,10 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
           </div>
           <div className="bg-[var(--color-app-bg)] rounded-2xl p-6 border border-[var(--color-border)] flex flex-col items-center justify-center text-center">
              <CheckCircle2 className="w-6 h-6 text-emerald-400 mb-4" />
-             <div className="text-3xl font-bold">{adherencePct}%</div>
-             <div className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest font-semibold mt-1">Tuân Thủ</div>
+             <div className="text-3xl font-bold">{adherence ? `${adherence.percent}%` : '—'}</div>
+             <div className="text-xs text-[var(--color-text-muted)] mt-1">
+               {adherence ? `${adherence.completed}/${adherence.planned} hiệp theo kế hoạch` : 'Hiệp theo kế hoạch'}
+             </div>
           </div>
        </div>
 
@@ -206,13 +212,13 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
        </div>
 
        <div className="flex flex-col sm:flex-row gap-4 justify-center mt-8 max-w-md mx-auto">
-          {!isSaved ? (
+          {!isRecorded ? (
              <>
                 <button onClick={() => setShowDiscardConfirm(true)} className="flex-1 flex items-center justify-center gap-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white px-6 py-4 rounded-xl font-bold transition-all border border-red-500/20">
                    <Trash2 className="w-5 h-5" /> Hủy
                 </button>
                 <button onClick={handleSave} className="flex-[2] flex items-center justify-center gap-2 bg-[var(--color-primary)] text-black hover:brightness-110 px-8 py-4 rounded-xl font-bold transition-all shadow-[0_0_20px_rgba(var(--color-primary-rgb),0.3)]">
-                   <Save className="w-5 h-5" /> Lưu Workout
+                   <Save className="w-5 h-5" /> Lưu buổi tập
                 </button>
              </>
           ) : (
@@ -227,7 +233,7 @@ export default function WorkoutSummary({ onClose }: WorkoutSummaryProps) {
           )}
        </div>
 
-       {!isSaved && (
+       {!isRecorded && (
           <div className="flex justify-center mt-4">
              <button onClick={handleOverview} className="text-sm text-[var(--color-text-muted)] hover:text-white transition-colors underline underline-offset-4">
                 Trở Về Tổng Quan

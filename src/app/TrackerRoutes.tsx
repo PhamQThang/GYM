@@ -23,11 +23,11 @@ function PersonalAccount() {
 }
 
 export default function TrackerRoutes() {
-  return <AuthProvider enabled>
+  return <AuthProvider>
     <Suspense fallback={<AuthFrame title="Tracker cá nhân"><AuthLoading /></AuthFrame>}>
       <Routes>
-        <Route path="/login" element={<LoginPage personal />} />
-        <Route path="/auth/callback" element={<AuthCallbackPage personal />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="*" element={<PersonalAccount />} />

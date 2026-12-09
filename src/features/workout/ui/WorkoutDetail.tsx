@@ -2,6 +2,7 @@ import { ArrowLeft, Dumbbell, Timer, TrendingUp, Trophy, Check, History } from '
 import type { WorkoutSession, WorkoutSet, WorkoutHistoryData } from '../../tracker/model/types';
 import { durationMinutes, formatVietnamDate, derivePRsInSession } from '../../tracker/model/analytics';
 import { Card } from '../../../shared/ui/Card';
+import { getWorkoutAdherence } from '../model/workout-adherence';
 
 interface WorkoutDetailProps extends Omit<WorkoutHistoryData, 'workoutHistory'> {
   session: WorkoutSession;
@@ -21,6 +22,7 @@ export default function WorkoutDetail({
   const minutes = durationMinutes(session.start_time, session.end_time);
   const prIds = derivePRsInSession(sessionSets, setHistory, workoutExercises);
   const prCount = prIds.size;
+  const adherence = getWorkoutAdherence(session, sessionSets);
 
   // Group sets by workout_exercise_id
   const exerciseGroups = new Map<string, WorkoutSet[]>();
@@ -69,6 +71,10 @@ export default function WorkoutDetail({
           </Card>
         ))}
       </div>
+
+      {adherence && <p className="text-sm text-[var(--color-text-muted)]">
+        {adherence.completed}/{adherence.planned} hiệp theo kế hoạch · {adherence.percent}%
+      </p>}
 
       {/* Exercise breakdown */}
       {sortedGroups.length === 0 && (

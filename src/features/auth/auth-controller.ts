@@ -2,11 +2,11 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import type { AuthActions, AuthService, AuthState } from './auth-types';
 
 const blank = (status: AuthState['status']): AuthState => ({
-  status, session: null, profile: null, clientId: null, error: null, disabledReason: null,
+  status, session: null, profile: null, error: null,
 });
 const message = (error: unknown) => error instanceof Error ? error.message : 'Không thể kết nối tài khoản. Vui lòng thử lại.';
 
-/** Owns only authentication state. Never imports or hydrates the demo tracker store. */
+/** Owns authentication state for the tracker. */
 export class AuthController implements AuthActions {
   private state: AuthState;
   private listeners = new Set<() => void>();
@@ -21,8 +21,8 @@ export class AuthController implements AuthActions {
   private logoutBarrier = false;
   private recoveryUserId: string | null = null;
 
-  constructor(private enabled: boolean, private loadService: () => Promise<AuthService>) {
-    this.state = enabled ? blank('loading') : { ...blank('disabled'), disabledReason: 'feature-disabled' };
+  constructor(private loadService: () => Promise<AuthService>) {
+    this.state = blank('loading');
   }
 
   getSnapshot = (): AuthState => this.state;
@@ -43,7 +43,7 @@ export class AuthController implements AuthActions {
     return this.generation;
   }
   private service(): Promise<AuthService> {
-    if (!this.enabled || !this.active) return Promise.reject(new Error('Đăng nhập cloud chưa được bật.'));
+    if (!this.active) return Promise.reject(new Error('Đăng nhập cloud chưa được bật.'));
     this.servicePromise ??= this.loadService();
     return this.servicePromise;
   }
@@ -52,21 +52,19 @@ export class AuthController implements AuthActions {
     this.active = true;
     const lifecycle = ++this.lifecycle;
     const initialGeneration = this.generation;
-    if (this.enabled) {
-      void this.service().then(async service => {
-        if (!this.active || lifecycle !== this.lifecycle) return;
-        const generation = this.generation;
-        this.unsubscribe = service.subscribe((event, session) => {
-          if (this.active && lifecycle === this.lifecycle) this.onEvent(event, session);
-        });
-        const session = await service.getSession();
-        if (this.active && lifecycle === this.lifecycle && generation === this.generation) this.applySession(session);
-      }).catch(error => {
-        if (this.active && lifecycle === this.lifecycle && initialGeneration === this.generation && this.state.status === 'loading') {
-          this.publish({ ...blank('error'), error: message(error) });
-        }
+    void this.service().then(async service => {
+      if (!this.active || lifecycle !== this.lifecycle) return;
+      const generation = this.generation;
+      this.unsubscribe = service.subscribe((event, session) => {
+        if (this.active && lifecycle === this.lifecycle) this.onEvent(event, session);
       });
-    }
+      const session = await service.getSession();
+      if (this.active && lifecycle === this.lifecycle && generation === this.generation) this.applySession(session);
+    }).catch(error => {
+      if (this.active && lifecycle === this.lifecycle && initialGeneration === this.generation && this.state.status === 'loading') {
+        this.publish({ ...blank('error'), error: message(error) });
+      }
+    });
     return () => {
       if (lifecycle !== this.lifecycle) return;
       this.active = false;
@@ -130,11 +128,10 @@ export class AuthController implements AuthActions {
         throw new Error('Hồ sơ tài khoản không khớp phiên đăng nhập.');
       }
       if (profile.role === 'client' && client && (client.status !== 'active' || client.archived_at !== null)) {
-        this.publish({ ...blank('disabled'), session, profile, disabledReason: 'account-disabled' });
+        this.publish({ ...blank('disabled'), session, profile });
         return;
       }
-      this.publish({ ...blank(profile.role === 'client' && !client ? 'unlinked' : 'ready'),
-        session, profile, clientId: client?.id ?? null });
+      this.publish({ ...blank(profile.role === 'client' && !client ? 'unlinked' : 'ready'), session, profile });
     } catch (error) {
       if (this.active && generation === this.generation && !request.signal.aborted) {
         this.publish({ ...blank('error'), session, error: message(error) });
@@ -143,7 +140,7 @@ export class AuthController implements AuthActions {
   }
 
   signIn = async (email: string, password: string): Promise<void> => {
-    if (!this.enabled || !this.active) throw new Error('Đăng nhập cloud chưa được bật.');
+    if (!this.active) throw new Error('Đăng nhập cloud chưa được bật.');
     const action = ++this.actionGeneration;
     this.logoutBarrier = false;
     this.recoveryUserId = null;
@@ -164,7 +161,7 @@ export class AuthController implements AuthActions {
   };
 
   signOut = async (): Promise<void> => {
-    if (!this.enabled || !this.active) throw new Error('Đăng nhập cloud chưa được bật.');
+    if (!this.active) throw new Error('Đăng nhập cloud chưa được bật.');
     // Clear identity immediately, even if the network request fails.
     this.logoutBarrier = true;
     this.recoveryUserId = null;
@@ -189,13 +186,6 @@ export class AuthController implements AuthActions {
     await service.signInWithGoogle();
   };
 
-  signUpForInvitation = async (email: string, password: string): Promise<void> => {
-    if (this.state.session) throw new Error('Đăng xuất tài khoản hiện tại trước khi tạo tài khoản học viên.');
-    const service = await this.service();
-    if (this.state.session || !this.active) throw new Error('Phiên tài khoản đã thay đổi. Vui lòng thử lại.');
-    await service.signUpForInvitation(email, password);
-  };
-
   requestPasswordReset = async (email: string, redirectTo?: string): Promise<void> => {
     const service = await this.service();
     await service.requestPasswordReset(email, redirectTo);
@@ -208,22 +198,5 @@ export class AuthController implements AuthActions {
     if (this.state.session?.user.id !== userId || !this.active) throw new Error('Phiên tài khoản đã thay đổi. Vui lòng thử lại.');
     await service.updatePassword(password);
     if (this.state.session?.user.id === userId && this.active) await this.signOut();
-  };
-
-  acceptInvitation = async (token: string): Promise<void> => {
-    const userId = this.state.session?.user.id;
-    if (!userId || this.state.profile?.role !== 'client') throw new Error('Đăng nhập bằng tài khoản học viên để nhận lời mời.');
-    const service = await this.service();
-    if (this.state.session?.user.id !== userId || !this.active) throw new Error('Phiên tài khoản đã thay đổi. Vui lòng thử lại.');
-    await service.acceptInvitation(token);
-    if (this.state.session?.user.id === userId && this.active) await this.refreshProfile();
-  };
-
-  refreshProfile = async (): Promise<void> => {
-    if (this.logoutBarrier) throw new Error('Vui lòng đăng xuất lại hoặc đăng nhập trước khi tải hồ sơ.');
-    const generation = this.generation;
-    const service = await this.service();
-    const session = await service.getSession();
-    if (this.active && generation === this.generation) this.applySession(session);
   };
 }

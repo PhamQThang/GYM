@@ -6,10 +6,11 @@ import { WorkoutSet } from '../../tracker/model/types';
 interface SetRowProps {
   workoutSet: WorkoutSet;
   prevPerf: WorkoutSet | null;
+  bestReps?: number;
   isPr?: boolean;
 }
 
-const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, isPr }: SetRowProps) {
+const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestReps, isPr }: SetRowProps) {
   const updateSet = useTrackerStore((s) => s.updateSet);
   const completeSet = useTrackerStore((s) => s.completeSet);
   const uncompleteSet = useTrackerStore((s) => s.uncompleteSet);
@@ -100,43 +101,48 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, isPr }: SetRow
 
   return (
     <div className="flex flex-col gap-1 w-full">
-      <div className={`grid grid-cols-[1fr_2fr_1fr] md:grid-cols-[1fr_2fr_1fr_0.5fr] gap-4 items-center bg-[var(--color-app-bg)] rounded-xl p-4 border transition-colors ${
+      <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border bg-[var(--color-app-bg)] p-2 transition-colors md:grid-cols-[1fr_2fr_1fr_0.5fr] md:gap-4 md:p-4 ${
         isCompleted
           ? 'border-[var(--color-primary)]/30 ring-1 ring-[var(--color-primary)]/20'
           : 'border-[var(--color-border)] hover:border-[var(--color-text-muted)]'
       }`}>
         {/* Set Number & Previous */}
-        <div className="flex flex-col">
+        <div className="col-span-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 md:col-span-1 md:flex-col">
            <span className="font-bold text-sm tracking-wider">HIỆP {workoutSet.set_number}</span>
            {prevPerf ? (
-             <span className="text-[10px] text-[var(--color-text-muted)] mt-1 flex items-center gap-1 min-w-[70px]"><History className="w-3 h-3 shrink-0" /> {prevPerf.weight}kg x {prevPerf.reps}</span>
-           ) : (
-             <span className="text-[10px] text-[var(--color-text-muted)] mt-1 flex items-center gap-1"><History className="w-3 h-3 shrink-0" /> Trống</span>
+             <span className="inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)]"><History className="size-3 shrink-0" /> Trước {prevPerf.weight} kg × {prevPerf.reps}</span>
+           ) : null}
+           {bestReps !== undefined && !weightError && (
+             <span className="text-xs text-[var(--color-primary)]">
+               {workoutSet.weight.toLocaleString('vi-VN')} kg · tốt nhất {bestReps} rep
+             </span>
            )}
         </div>
 
         {/* Inputs */}
-        <div className="flex flex-col md:flex-row items-center justify-center gap-2 md:gap-4">
+        <div className="grid min-w-0 grid-cols-2 items-center gap-2 md:flex md:justify-center md:gap-4">
            {/* Weight Stepper */}
-           <div className="flex flex-col items-center">
-              <div className="flex items-center gap-1">
+           <div className="flex min-w-0 flex-col items-center">
+              <span className="mb-1 text-xs font-semibold text-[var(--color-text-muted)] md:hidden">kg</span>
+              <div className="grid w-full min-w-0 grid-cols-2 gap-1 md:flex md:w-auto md:items-center">
                 <button
                   disabled={isCompleted}
                   onClick={() => handleWeightStep(-DEFAULT_WEIGHT_STEP)}
-                  className="w-11 h-11 flex shrink-0 items-center justify-center bg-[var(--color-panel-bg)] rounded-xl text-lg font-bold border border-[var(--color-border)] active:bg-[var(--color-border)] disabled:opacity-50"
+                  className="flex h-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-panel-bg)] text-lg font-bold active:bg-[var(--color-border)] disabled:opacity-50 md:size-11 md:shrink-0"
                   aria-label={`Giảm tạ ${DEFAULT_WEIGHT_STEP} kg`}
                 >
                   −
                 </button>
                 <input
                   type="number"
+                  inputMode="decimal"
                   aria-label={`Khối lượng (kg) cho hiệp ${workoutSet.set_number}`}
                   value={localWeight}
                   aria-invalid={!!weightError}
                   onChange={handleWeightChange}
                   onFocus={handleWeightFocus}
                   onBlur={handleWeightBlur}
-                  className="w-16 md:w-20 bg-transparent text-center text-xl md:text-2xl font-bold border-b border-[var(--color-border)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] transition-colors pb-1"
+                  className="order-first col-span-2 h-11 w-full min-w-0 rounded-lg border border-[var(--color-border)] bg-transparent text-center text-lg font-bold outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] md:order-none md:w-20 md:rounded-none md:border-0 md:border-b md:text-2xl"
                   disabled={isCompleted}
                   placeholder="0"
                   min="0"
@@ -145,7 +151,7 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, isPr }: SetRow
                 <button
                   disabled={isCompleted}
                   onClick={() => handleWeightStep(DEFAULT_WEIGHT_STEP)}
-                  className="w-11 h-11 flex shrink-0 items-center justify-center bg-[var(--color-panel-bg)] rounded-xl text-lg font-bold border border-[var(--color-border)] active:bg-[var(--color-border)] disabled:opacity-50"
+                  className="flex h-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-panel-bg)] text-lg font-bold active:bg-[var(--color-border)] disabled:opacity-50 md:size-11 md:shrink-0"
                   aria-label={`Tăng tạ ${DEFAULT_WEIGHT_STEP} kg`}
                 >
                   +
@@ -157,25 +163,27 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, isPr }: SetRow
            <span className="text-xl text-[var(--color-text-muted)] font-light hidden md:block">×</span>
 
            {/* Reps Stepper */}
-           <div className="flex flex-col items-center mt-2 md:mt-0">
-              <div className="flex items-center gap-1">
+           <div className="flex min-w-0 flex-col items-center">
+              <span className="mb-1 text-xs font-semibold text-[var(--color-text-muted)] md:hidden">Rep</span>
+              <div className="grid w-full min-w-0 grid-cols-2 gap-1 md:flex md:w-auto md:items-center">
                 <button
                   disabled={isCompleted}
                   onClick={() => handleRepsStep(-DEFAULT_REPS_STEP)}
-                  className="w-11 h-11 flex shrink-0 items-center justify-center bg-[var(--color-panel-bg)] rounded-xl text-lg font-bold border border-[var(--color-border)] active:bg-[var(--color-border)] disabled:opacity-50"
+                  className="flex h-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-panel-bg)] text-lg font-bold active:bg-[var(--color-border)] disabled:opacity-50 md:size-11 md:shrink-0"
                   aria-label={`Giảm ${DEFAULT_REPS_STEP} rep`}
                 >
                   −
                 </button>
                 <input
                   type="number"
+                  inputMode="numeric"
                   aria-label={`Số lần (reps) cho hiệp ${workoutSet.set_number}`}
                   value={localReps}
                   aria-invalid={!!repsError}
                   onChange={handleRepsChange}
                   onFocus={handleRepsFocus}
                   onBlur={handleRepsBlur}
-                  className="w-16 md:w-20 bg-transparent text-center text-xl md:text-2xl font-bold border-b border-[var(--color-border)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 transition-colors pb-1"
+                  className="order-first col-span-2 h-11 w-full min-w-0 rounded-lg border border-[var(--color-border)] bg-transparent text-center text-lg font-bold outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 md:order-none md:w-20 md:rounded-none md:border-0 md:border-b md:text-2xl"
                   disabled={isCompleted}
                   placeholder="0"
                   min="0"
@@ -184,7 +192,7 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, isPr }: SetRow
                 <button
                   disabled={isCompleted}
                   onClick={() => handleRepsStep(DEFAULT_REPS_STEP)}
-                  className="w-11 h-11 flex shrink-0 items-center justify-center bg-[var(--color-panel-bg)] rounded-xl text-lg font-bold border border-[var(--color-border)] active:bg-[var(--color-border)] disabled:opacity-50"
+                  className="flex h-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-panel-bg)] text-lg font-bold active:bg-[var(--color-border)] disabled:opacity-50 md:size-11 md:shrink-0"
                   aria-label={`Tăng ${DEFAULT_REPS_STEP} rep`}
                 >
                   +
@@ -195,7 +203,7 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, isPr }: SetRow
         </div>
 
         {/* Complete Button & Menu Trigger */}
-        <div className="flex items-center justify-end md:justify-center pr-2 md:pr-0 gap-2">
+        <div className="flex items-center justify-end gap-1 md:justify-center md:gap-2">
           {isCompleted ? (
              <div className="relative">
                {isPr && (

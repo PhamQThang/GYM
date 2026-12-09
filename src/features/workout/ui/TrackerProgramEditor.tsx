@@ -1,16 +1,21 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card } from '../../../shared/ui/Card';
 import { useTrackerStore } from '../../tracker/model/tracker-store';
 import type { WorkoutDay, WorkoutDayFields, WorkoutProgram } from '../../tracker/model/types';
 import { getActiveWorkoutProgram, getProgramDays, shouldArchiveWorkoutProgram, WORKOUT_WEEKDAYS } from '../model/workout-plans';
 import { toLocalDateKey } from '../../tracker/model/analytics';
 import ProgramEditor from './ProgramEditor';
+import StarterPlanForm from './StarterPlanForm';
+import { initGlobalAudio } from '../model/notifications';
+import { ROUTES } from '../../../shared/routing/navigation';
 
 const secondaryButton = 'rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold hover:bg-[var(--color-card-hover)] disabled:opacity-40';
 const primaryButton = 'rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-semibold text-black disabled:opacity-40';
 const field = 'w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-app-bg)] px-3 py-2 text-sm';
 
 export default function TrackerProgramEditor() {
+  const navigate = useNavigate();
   const programs = useTrackerStore(state => state.programs);
   const activeProgramId = useTrackerStore(state => state.activeProgramId);
   const workoutDays = useTrackerStore(state => state.workoutDays);
@@ -19,6 +24,8 @@ export default function TrackerProgramEditor() {
   const activeSession = useTrackerStore(state => state.activeSession);
   const exercises = useTrackerStore(state => state.exercises);
   const createProgram = useTrackerStore(state => state.createWorkoutProgram);
+  const createStarterProgram = useTrackerStore(state => state.createStarterProgram);
+  const startWorkout = useTrackerStore(state => state.startWorkout);
   const renameProgram = useTrackerStore(state => state.renameWorkoutProgram);
   const selectProgram = useTrackerStore(state => state.selectWorkoutProgram);
   const removeProgram = useTrackerStore(state => state.removeWorkoutProgram);
@@ -33,12 +40,37 @@ export default function TrackerProgramEditor() {
   const [viewedProgramId, setViewedProgramId] = useState<string>();
   const [programForm, setProgramForm] = useState<{ mode: 'create' | 'copy' | 'rename'; name: string }>();
   const [addingDay, setAddingDay] = useState(false);
+  const [showStarter, setShowStarter] = useState(() => !programs.some(entry => !entry.is_archived));
 
   const activeProgram = getActiveWorkoutProgram(programs, activeProgramId);
   const program = programs.find(entry => entry.id === viewedProgramId) ?? activeProgram ?? programs[0];
   const activeDays = getProgramDays(workoutDays, program?.id);
   const archivedDays = getProgramDays(workoutDays, program?.id, true).filter(day => day.is_active === false);
   const archiveOnly = program && shouldArchiveWorkoutProgram(program, workoutDays, workoutHistory, activeSession);
+
+  if (showStarter) {
+    return <StarterPlanForm
+      onBack={program ? () => setShowStarter(false) : undefined}
+      onManual={() => {
+        setShowStarter(false);
+        setProgramForm({ mode: 'create', name: '' });
+      }}
+      onUse={(preferences, startNow) => {
+        const created = createStarterProgram(preferences);
+        if (!created) return false;
+        setViewedProgramId(created.programId);
+        setAddingDay(false);
+        setProgramForm(undefined);
+        setShowStarter(false);
+        if (startNow) {
+          initGlobalAudio();
+          startWorkout(created.firstDayId);
+          navigate(ROUTES.workout);
+        }
+        return true;
+      }}
+    />;
+  }
 
   return (
     <div className="space-y-4">
@@ -61,6 +93,7 @@ export default function TrackerProgramEditor() {
             </label>
           )}
           <button type="button" className={primaryButton} onClick={() => setProgramForm({ mode: 'create', name: '' })}>Tạo giáo án</button>
+          <button type="button" className={secondaryButton} onClick={() => setShowStarter(true)}>Gợi ý giáo án</button>
           {program && (
             <button type="button" className={secondaryButton}
               onClick={() => setProgramForm({ mode: 'copy', name: program.name + ' (bản sao)' })}>

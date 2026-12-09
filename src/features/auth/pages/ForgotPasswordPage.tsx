@@ -22,7 +22,7 @@ export function ForgotPasswordPage() {
   }
   return (
     <AuthFrame title="Đặt lại mật khẩu" description="Nhập email bạn dùng để đăng nhập. Bạn sẽ nhận hướng dẫn nếu tài khoản đủ điều kiện.">
-      {state.status === 'disabled' ? <AuthNotice>Tính năng đăng nhập chưa khả dụng. Vui lòng liên hệ PT.</AuthNotice>
+      {state.status === 'disabled' ? <AuthNotice>Không thể đặt lại mật khẩu cho tài khoản này.</AuthNotice>
         : sent ? <AuthNotice>Yêu cầu đã được gửi. Hãy kiểm tra email và thư mục thư rác, sau đó mở đường dẫn đặt lại mật khẩu.</AuthNotice>
           : <form onSubmit={submit} className="space-y-5" aria-busy={busy}>
             {error && <AuthNotice error>{error}</AuthNotice>}

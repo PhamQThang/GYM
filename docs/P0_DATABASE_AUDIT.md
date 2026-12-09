@@ -67,7 +67,7 @@ The SQL tests passed on:
    fixtures and an explicit legacy `UPDATE(role)` grant → 003 → preservation checks
    → regression suite.
 
-`supabase/tests/003_security_hardening.sql` uses a transaction and rolls its fixtures
+`tests/database/003_security_hardening.sql` uses a transaction and rolls its fixtures
 back. It exercises PT A, PT B, Client A, Client B, and anonymous roles; own-client
 read scope, forbidden inserts/updates/deletes, profile name edits vs role escalation,
 metadata role handling, no email auto-link (including duplicate email across PTs),
@@ -105,19 +105,19 @@ the intended **disposable local** database.
 
 ```powershell
 # Plain PostgreSQL only; skip the shim on an actual disposable Supabase environment.
-psql -v ON_ERROR_STOP=1 -f supabase/tests/postgres_shim.sql
+psql -v ON_ERROR_STOP=1 -f tests/database/postgres_shim.sql
 
 # Clean schema path:
-psql -v ON_ERROR_STOP=1 -f supabase/001_schema.sql -f supabase/002_migration.sql -f supabase/003_security_hardening.sql -f supabase/004_verified_invitations.sql -f supabase/tests/003_security_hardening.sql -f supabase/tests/004_verified_invitations.sql
+psql -v ON_ERROR_STOP=1 -f supabase/001_schema.sql -f supabase/002_migration.sql -f supabase/003_security_hardening.sql -f supabase/004_verified_invitations.sql -f tests/database/003_security_hardening.sql -f tests/database/004_verified_invitations.sql
 
 # Alternatively, on a DIFFERENT empty database with platform schemas already prepared:
-psql -v ON_ERROR_STOP=1 -f supabase/tests/004_upgrade.sql
+psql -v ON_ERROR_STOP=1 -f tests/database/004_upgrade.sql
 
 # Regression only, after all migrations are applied on a disposable Supabase dev DB:
-psql -v ON_ERROR_STOP=1 -f supabase/tests/003_security_hardening.sql -f supabase/tests/004_verified_invitations.sql
+psql -v ON_ERROR_STOP=1 -f tests/database/003_security_hardening.sql -f tests/database/004_verified_invitations.sql
 
 # Committed synthetic fixtures; loopback only, never a production database:
-./supabase/tests/004_concurrent_accept.ps1 -Database gym_invites_clean -Port 55439 -DatabaseUser gym_test
+./tests/database/004_concurrent_accept.ps1 -Database gym_invites_clean -Port 55439 -DatabaseUser gym_test
 ```
 
 `003_upgrade.sql` creates and retains synthetic pre-upgrade fixtures; use only a

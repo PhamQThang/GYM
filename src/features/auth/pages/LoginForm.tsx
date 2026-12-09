@@ -5,7 +5,7 @@ import { AuthNotice } from './AuthFrame';
 import { authActionError, validateEmail } from './form-validation';
 import { buttonClass, inputClass } from './form-styles';
 
-export function LoginForm({ invitation = false }: { invitation?: boolean }) {
+export function LoginForm() {
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -32,9 +32,7 @@ export function LoginForm({ invitation = false }: { invitation?: boolean }) {
         <input className={inputClass} type="password" autoComplete="current-password" required value={password} disabled={busy} onChange={event => setPassword(event.target.value)} />
       </label>
       <button type="submit" disabled={busy} className={buttonClass}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
-      {invitation
-        ? <p className="text-sm leading-6 text-[var(--color-text-muted)]">Dùng tài khoản có email đã xác minh và trùng với email được mời. Nếu quên mật khẩu, hãy đặt lại tại trang đăng nhập rồi mở lại lời mời.</p>
-        : <Link to="/forgot-password" className="inline-flex min-h-11 items-center text-sm text-[var(--color-primary)] hover:underline">Quên mật khẩu?</Link>}
+      <Link to="/forgot-password" className="inline-flex min-h-11 items-center text-sm text-[var(--color-primary)] hover:underline">Quên mật khẩu?</Link>
     </form>
   );
 }

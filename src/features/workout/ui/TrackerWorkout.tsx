@@ -1,4 +1,5 @@
 import { useTrackerStore } from '../../tracker/model/tracker-store';
+import type { TrackerSyncStatus } from '../../tracker/model/tracker-sync';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Workout, { WorkoutStart } from './Workout';
 import ActiveWorkoutHeader from './ActiveWorkoutHeader';
@@ -11,7 +12,7 @@ import { ROUTES } from '../../../shared/routing/navigation';
 import { getActiveWorkoutProgram, getProgramDays, getSessionExerciseId, getSuggestedWorkoutDays } from '../model/workout-plans';
 import { useState } from 'react';
 
-export default function TrackerWorkout() {
+export default function TrackerWorkout({ syncStatus }: { syncStatus: TrackerSyncStatus }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -56,7 +57,7 @@ export default function TrackerWorkout() {
   };
 
   if (showSummary) {
-    return <WorkoutSummary onClose={() => setSearchParams({}, { replace: true })} />;
+    return <WorkoutSummary syncStatus={syncStatus} onClose={() => setSearchParams({}, { replace: true })} />;
   }
 
   if (!activeSession) {
@@ -70,7 +71,7 @@ export default function TrackerWorkout() {
         exerciseCount={dayId => workoutExercises.filter(we => we.workout_day_id === dayId && we.is_active !== false).length}
         onStart={startWorkout} onOpenProgram={() => navigate(ROUTES.workoutProgram)}
         empty={<button type="button" onClick={() => navigate(ROUTES.workoutProgram)}
-          className="rounded-lg border border-[var(--color-border)] px-4 py-2">Mở Lịch Trình để tạo ngày tập</button>} />}
+          className="rounded-lg border border-[var(--color-border)] px-4 py-2">{program ? 'Thêm ngày tập' : 'Gợi ý giáo án'}</button>} />}
       {subTab === 'program' && <TrackerProgramEditor />}
       {subTab === 'library' && <ExerciseLibrary exercises={exercises} onAdd={addCustomExercise} onHide={hideExercise} />}
     </Workout>;
@@ -113,7 +114,7 @@ export default function TrackerWorkout() {
         </div>
       )}
 
-      <div className="max-w-4xl mx-auto space-y-8">
+      <div className="mx-auto max-w-4xl space-y-4 sm:space-y-8">
         {sessionExercises.map((we, index) => {
           const ex = exercises.find(e => e.id === getSessionExerciseId(activeSession, we));
           if (!ex) return null;

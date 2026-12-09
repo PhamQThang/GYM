@@ -111,6 +111,7 @@ export interface WorkoutSession {
   status: WorkoutStatus;
   total_volume: number;
   loaded_planned_exercises?: string[];
+  planned_set_counts?: Record<string, number>;
   exercise_substitutions?: Record<string, string>;
   note?: string;
 }

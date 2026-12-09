@@ -93,6 +93,8 @@ const strings: Rule = (v, p) => {
 };
 const idMap: Rule = (value, path) => Object.fromEntries(Object.entries(object(value, path))
   .map(([key, entry]) => [id(key, path), id(entry, `${path}.${key}`)]));
+const setCountMap: Rule = (value, path) => Object.fromEntries(Object.entries(object(value, path))
+  .map(([key, entry]) => [id(key, path), positiveInteger(entry, `${path}.${key}`)]));
 const flags = { is_system: boolean, is_modified: boolean };
 const schema = (fields: Record<string, Rule>): Rule => (v, p) => {
   const input = object(v, p);
@@ -111,6 +113,7 @@ const sessionSchema = schema({
   id, user_id: id, workout_day_id: id, start_time: timestamp, end_time: optional(timestamp),
   status: oneOf('IN_PROGRESS', 'REVIEWING', 'COMPLETED'), total_volume: number,
   workout_day_name: optional(id), loaded_planned_exercises: optional(strings), exercise_substitutions: optional(idMap),
+  planned_set_counts: optional(setCountMap),
 });
 const setSchema = schema({
   id, session_id: id, workout_exercise_id: id, set_number: positiveInteger, weight: number,
@@ -276,6 +279,10 @@ export function validateImportPayload(jsonText: string): ImportResult {
       const loaded = session.loaded_planned_exercises ?? [];
       check(new Set(loaded).size === loaded.length, `sessions.${session.id}: bài tập trùng`);
       for (const exerciseId of loaded) check(workoutExercises.get(exerciseId)?.workout_day_id === session.workout_day_id, `sessions.${session.id}: bài tập khác ngày`);
+      for (const slotId of Object.keys(session.planned_set_counts ?? {})) {
+        check(workoutExercises.get(slotId)?.workout_day_id === session.workout_day_id,
+          `sessions.${session.id}: kế hoạch hiệp khác ngày`);
+      }
       for (const [slotId, exerciseId] of Object.entries(session.exercise_substitutions ?? {})) {
         check(workoutExercises.get(slotId)?.workout_day_id === session.workout_day_id && exercises.has(exerciseId),
           `sessions.${session.id}: bài thay thế`);

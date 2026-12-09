@@ -16,8 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:types": "node scripts/gen-db-types.mjs",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "test": "vitest run --dir tests/unit",
+    "test:watch": "vitest --dir tests/unit"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

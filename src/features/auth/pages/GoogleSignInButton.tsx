@@ -3,9 +3,7 @@ import { useAuth } from '../auth-context';
 import { AuthNotice } from './AuthFrame';
 import { buttonClass } from './form-styles';
 
-export const invitationReturnKey = 'gym-google-invitation';
-
-export function GoogleSignInButton({ invitationToken }: { invitationToken?: string }) {
+export function GoogleSignInButton() {
   const { signInWithGoogle } = useAuth();
   const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState(false);
@@ -15,8 +13,6 @@ export function GoogleSignInButton({ invitationToken }: { invitationToken?: stri
     setError(false);
     setRedirecting(true);
     try {
-      window.sessionStorage.removeItem(invitationReturnKey);
-      if (invitationToken) window.sessionStorage.setItem(invitationReturnKey, `token=${invitationToken}`);
       await signInWithGoogle();
     } catch {
       setError(true);

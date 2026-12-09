@@ -92,7 +92,7 @@ export default function TrackerOverview() {
     onLogWeight={logWeight}
     onOpenNutrition={() => navigate('/nutrition')}
     onOpenWorkout={handleStartWorkout}
-    workoutActionLabel={activeSession ? 'Tiếp tục buổi tập' : !program ? 'Tạo giáo án' : undefined}
+    workoutActionLabel={activeSession ? 'Tiếp tục buổi tập' : !program ? 'Gợi ý giáo án' : undefined}
     workoutEmptyTitle={program ? undefined : 'Chưa có giáo án'}
   />;
 }

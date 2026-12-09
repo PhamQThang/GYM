@@ -1,14 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { connectTracker, type TrackerSyncStatus } from './tracker-sync';
+import { connectTracker, type TrackerSyncState } from './tracker-sync';
 
 export function useTrackerSync(owner: string, name: string) {
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState<TrackerSyncStatus>('loading');
+  const [syncState, setSyncState] = useState<TrackerSyncState>({ status: 'loading', draftStored: false });
   const connection = useRef<ReturnType<typeof connectTracker> | null>(null);
 
   useEffect(() => {
-    const sync = connectTracker(queryClient, owner, name, setStatus);
+    const sync = connectTracker(queryClient, owner, name, setSyncState);
     connection.current = sync;
     return () => {
       sync.stop();
@@ -17,7 +17,7 @@ export function useTrackerSync(owner: string, name: string) {
   }, [queryClient, owner, name]);
 
   return {
-    status,
+    ...syncState,
     retry: () => void connection.current?.retry(),
     reload: () => void connection.current?.reload(),
   };

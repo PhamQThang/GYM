@@ -6,10 +6,10 @@ import type { WorkoutDay, WorkoutScheduleMode } from '../../tracker/model/types'
 import { WORKOUT_WEEKDAYS } from '../model/workout-plans';
 import { WorkoutPage } from './WorkoutPage';
 
-export default function Workout({ basePath = '', children }: { basePath?: string; children: ReactNode }) {
+export default function Workout({ children }: { children: ReactNode }) {
   return <WorkoutPage>
     <nav aria-label="Menu tập luyện" className="mx-auto mb-8 flex w-fit max-w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-panel-bg)] p-1">
-      {WORKOUT_TABS.map(({ id, path, label }) => <NavLink key={id} to={basePath + path} end
+      {WORKOUT_TABS.map(({ id, path, label }) => <NavLink key={id} to={path} end
         className={({ isActive }) => `rounded-lg px-4 py-2.5 text-sm font-semibold transition-all sm:px-6 ${isActive
           ? 'bg-[var(--color-primary)] text-black shadow-md' : 'text-[var(--color-text-muted)] hover:text-white'}`}>
         {label}
@@ -19,13 +19,12 @@ export default function Workout({ basePath = '', children }: { basePath?: string
   </WorkoutPage>;
 }
 
-export function WorkoutStart({ workoutDays, exerciseCount, onStart, onOpenProgram, empty, children, scheduleMode, suggestedDays }: {
+export function WorkoutStart({ workoutDays, exerciseCount, onStart, onOpenProgram, empty, scheduleMode, suggestedDays }: {
   workoutDays: Pick<WorkoutDay, 'id' | 'name' | 'day_of_week' | 'is_active'>[];
   exerciseCount: (dayId: string) => number;
   onStart: (dayId: string) => void;
   onOpenProgram: () => void;
   empty?: ReactNode;
-  children?: ReactNode;
   scheduleMode?: WorkoutScheduleMode;
   suggestedDays?: ReadonlySet<string>;
 }) {
@@ -74,7 +73,6 @@ export function WorkoutStart({ workoutDays, exerciseCount, onStart, onOpenProgra
             })}
          </div>
         {workoutDays.length === 0 && empty}
-      {children}
     </div>
   );
 }
