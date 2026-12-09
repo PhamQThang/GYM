@@ -22,12 +22,17 @@ describe('personal meal prep', () => {
     expect(buildDailyPlan(day(), 'owner', date).nutritionPlan.portions).toHaveLength(11);
   });
 
-  it('orders legacy evening times after morning and noon', () => {
-    const initial = day();
-    const times = ['07:45 Sáng', '12:30 Trưa', '08:00 Tối'];
-    const meals = initial.meals.map((meal, index) => ({ ...meal, scheduled_time: times[index]! })).reverse();
-    expect(getPendingPlannedMeals({ ...initial, meals }, date).map(({ meal }) => meal.name))
-      .toEqual(['Bữa sáng', 'Bữa trưa', 'Bữa tối']);
+  it('orders legacy times around noon alongside 24-hour times', () => {
+    const input = base();
+    const lines = input.nutritionPlan.setup!.meals[0]!.lines;
+    input.nutritionPlan.setup = {
+      reference: null,
+      meals: ['01:00 Trưa', '08:00 Tối', '11:30 Trưa', '18:00', '12:30 Trưa']
+        .map(time => ({ name: time, time, lines })),
+    };
+    const initial = buildDailyPlan(input, 'owner', date);
+    expect(getPendingPlannedMeals(initial, date).map(({ meal }) => meal.scheduled_time))
+      .toEqual(['11:30 Trưa', '12:30 Trưa', '01:00 Trưa', '18:00', '08:00 Tối']);
   });
 
   it('moves all of breakfast into dinner without changing same-day actual or projected totals', () => {

@@ -160,16 +160,23 @@ export default function Nutrition({
     <section aria-label="Tổng dinh dưỡng ngày" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3 sm:p-5">
       <h2 className="mb-2 font-semibold">Tổng trong ngày</h2>
       <table className="w-full table-fixed text-left text-xs tabular-nums sm:text-sm">
-        <thead className={muted}><tr><th scope="col" className="w-[19%] py-2">Chỉ số</th><th scope="col" className="w-[24%]">Đã ăn</th><th scope="col" className="w-[26%]">So mục tiêu</th><th scope="col">Dự kiến nếu ăn hết</th></tr></thead>
+        <thead className={muted}>
+          <tr>
+            <th scope="col" className="w-[22%] py-2 pr-1 align-top">Chỉ số</th>
+            <th scope="col" className="w-[23%] py-2 pr-1 align-top">Đã ăn</th>
+            <th scope="col" className="w-[27%] py-2 pr-1 align-top">So mục tiêu</th>
+            <th scope="col" className="py-2 align-top">Dự kiến nếu ăn hết</th>
+          </tr>
+        </thead>
         <tbody className="divide-y divide-[var(--color-border)] border-t border-[var(--color-border)]">
           {macroKeys.map(key => {
             const delta = summary.remaining[key];
             const format = (value: number) => numberLabel(value) + ' ' + macroUnits[key];
             return <tr key={key}>
-              <th scope="row" className="py-2.5 font-medium">{macroNames[key]}</th>
-              <td>{summary.unknown.has(key) ? (summary.actual[key] ? '≥ ' + format(summary.actual[key]) : 'Chưa rõ') : format(summary.actual[key])}</td>
-              <td>{delta === null ? '—' : delta < 0 ? 'Vượt ' + format(-delta) : 'Còn ' + format(delta)}</td>
-              <td>{summary.projectedUnknown.has(key) ? (summary.projected[key] ? '≥ ' + format(summary.projected[key]) : 'Chưa rõ') : format(summary.projected[key])}</td>
+              <th scope="row" className="py-2 pr-1 align-top font-medium">{macroNames[key]}</th>
+              <td className="py-2 pr-1 align-top">{summary.unknown.has(key) ? (summary.actual[key] ? '≥ ' + format(summary.actual[key]) : 'Chưa rõ') : format(summary.actual[key])}</td>
+              <td className="py-2 pr-1 align-top">{delta === null ? '—' : delta < 0 ? 'Vượt ' + format(-delta) : 'Còn ' + format(delta)}</td>
+              <td className="py-2 align-top">{summary.projectedUnknown.has(key) ? (summary.projected[key] ? '≥ ' + format(summary.projected[key]) : 'Chưa rõ') : format(summary.projected[key])}</td>
             </tr>;
           })}
         </tbody>

@@ -61,6 +61,34 @@ function workoutFixture(): PersonalTrackerBackup {
   };
 }
 
+test('cập nhật lịch sử từ Supabase khi đang sửa tạ', async ({ page, context }) => {
+  const api = await mockTracker(context, { initial: workoutFixture() });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/workout');
+  await page.getByRole('button', { name: /Push/ }).click();
+  await expect.poll(() => api.current()?.data.activeSets.length).toBe(1);
+  await expect(page.getByRole('status').filter({ hasText: 'Đã đồng bộ Supabase' })).toBeVisible();
+
+  const weight = page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' });
+  await expect(page.getByText('Trước 50 kg × 8 rep')).toBeVisible();
+  await weight.fill('');
+  const remote = structuredClone(api.current()!);
+  remote.data.setHistory.find(set => set.session_id === 'history-8')!.reps = 9;
+  remote.data.setHistory.find(set => set.session_id === 'history-5')!.reps = 11;
+  api.publish(remote);
+  await page.clock.setFixedTime(new Date(fixedTime.getTime() + 31_000));
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('offline'));
+    window.dispatchEvent(new Event('online'));
+  });
+
+  await expect(page.getByText('Trước 50 kg × 9 rep')).toBeVisible();
+  await expect(weight).toHaveValue('');
+  await expect(page.getByText(/kg · tốt nhất/)).toBeHidden();
+  await weight.fill('50');
+  await expect(page.getByText('50 kg · tốt nhất 11 rep')).toBeVisible();
+});
+
 for (const width of [390, 320, 1280]) {
   test(`xem lịch sử theo mức tạ, đổi bài và lưu hiệp ở ${width}px`, async ({ page, context }) => {
     const api = await mockTracker(context, { initial: workoutFixture() });

@@ -50,6 +50,7 @@ export async function mockTracker(context: BrowserContext, { foods = [], initial
 
   return {
     current: () => saved?.payload,
+    publish: (payload: PersonalTrackerBackup) => { saved = { revision: (saved?.revision ?? 0) + 1, payload }; },
     blockWritesFrom: (page: Page | null) => { offlineWriter = page; },
   };
 }

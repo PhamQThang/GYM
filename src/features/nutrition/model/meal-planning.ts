@@ -95,9 +95,14 @@ export function mealGrams(data: NutritionData, mealId: string) {
 }
 
 function scheduledSeconds(time: string) {
-  const [clock, period] = time.split(' ');
-  const [hour = 0, minute = 0, second = 0] = clock!.split(':').map(Number);
-  const hour24 = period ? hour % 12 + (period === 'Sáng' ? 0 : 12) : hour;
+  const [clock = '', period] = time.split(' ');
+  const [hour = 0, minute = 0, second = 0] = clock.split(':').map(Number);
+  let hour24 = hour;
+  if (period === 'Sáng') hour24 = hour % 12;
+  // A legacy noon label can mean either 11:30 or 13:00.
+  if (period === 'Chiều' || period === 'Tối' || (period === 'Trưa' && hour < 6)) {
+    hour24 = (hour % 12) + 12;
+  }
   return hour24 * 3600 + minute * 60 + second;
 }
 
