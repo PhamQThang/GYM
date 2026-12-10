@@ -9,20 +9,38 @@ interface CardProps {
 
 export function Card({ children, className }: CardProps) {
   return (
-    <div className={cn("bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-2xl p-6", className)}>
+    <div
+      className={cn(
+        'bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-2xl p-6',
+        className
+      )}
+    >
       {children}
     </div>
   );
 }
 
 export function CardHeader({ children, className }: CardProps) {
-  return <div className={cn("flex items-start justify-between mb-6", className)}>{children}</div>;
+  return (
+    <div className={cn('flex items-start justify-between mb-6', className)}>
+      {children}
+    </div>
+  );
 }
 
 export function CardTitle({ children, className }: CardProps) {
-  return <h3 className={cn("text-xs font-semibold uppercase tracking-widest text-[var(--color-text-muted)]", className)}>{children}</h3>;
+  return (
+    <h3
+      className={cn(
+        'text-xs font-semibold uppercase tracking-widest text-[var(--color-text-muted)]',
+        className
+      )}
+    >
+      {children}
+    </h3>
+  );
 }
 
 export function CardContent({ children, className }: CardProps) {
-  return <div className={cn("", className)}>{children}</div>;
+  return <div className={cn('', className)}>{children}</div>;
 }

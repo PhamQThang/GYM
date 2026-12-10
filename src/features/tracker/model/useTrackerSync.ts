@@ -4,7 +4,10 @@ import { connectTracker, type TrackerSyncState } from './tracker-sync';
 
 export function useTrackerSync(owner: string, name: string) {
   const queryClient = useQueryClient();
-  const [syncState, setSyncState] = useState<TrackerSyncState>({ status: 'loading', draftStored: false });
+  const [syncState, setSyncState] = useState<TrackerSyncState>({
+    status: 'loading',
+    draftStored: false
+  });
   const connection = useRef<ReturnType<typeof connectTracker> | null>(null);
 
   useEffect(() => {
@@ -19,6 +22,6 @@ export function useTrackerSync(owner: string, name: string) {
   return {
     ...syncState,
     retry: () => void connection.current?.retry(),
-    reload: () => void connection.current?.reload(),
+    reload: () => void connection.current?.reload()
   };
 }

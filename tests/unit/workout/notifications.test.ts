@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { initGlobalAudio, notifyRestTimerComplete } from '@/src/features/workout/model/notifications';
+import {
+  initGlobalAudio,
+  notifyRestTimerComplete
+} from '@/src/features/workout/model/notifications';
 
 describe('Notifications Helper', () => {
   const mockAudioContext = vi.fn().mockImplementation(() => ({
@@ -9,17 +12,17 @@ describe('Notifications Helper', () => {
       connect: vi.fn(),
       frequency: { value: 0 },
       start: vi.fn(),
-      stop: vi.fn(),
+      stop: vi.fn()
     }),
     createGain: vi.fn().mockReturnValue({
       connect: vi.fn(),
       gain: {
         setValueAtTime: vi.fn(),
-        exponentialRampToValueAtTime: vi.fn(),
+        exponentialRampToValueAtTime: vi.fn()
       }
     }),
     destination: {},
-    currentTime: 0,
+    currentTime: 0
   }));
 
   beforeEach(() => {
@@ -29,7 +32,7 @@ describe('Notifications Helper', () => {
     });
     vi.stubGlobal('AudioContext', mockAudioContext);
     vi.stubGlobal('navigator', {
-      vibrate: vi.fn(),
+      vibrate: vi.fn()
     });
   });
 
@@ -40,7 +43,6 @@ describe('Notifications Helper', () => {
   });
 
   it('notifyRestTimerComplete invokes web audio API and vibrate', () => {
-
     initGlobalAudio();
     expect(() => notifyRestTimerComplete()).not.toThrow();
     // Using simple assertions to verify it completes without errors

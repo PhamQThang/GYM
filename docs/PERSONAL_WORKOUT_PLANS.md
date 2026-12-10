@@ -38,21 +38,21 @@ Màn **Tập Luyện → Lịch Trình** quản lý giáo án của người t�
 
 ## Tiêu chí nghiệm thu
 
-| Mã | Kiểm tra |
-| --- | --- |
-| KH1 | Tạo trống, sao chép mẫu, đổi tên, chọn giáo án và tải lại. Ngày và bài của bản sao có mã riêng, cấu hình giữ đúng và lịch sử gốc vẫn thuộc bản gốc. |
-| KH2 | Xóa giáo án nháp, lưu trữ giáo án đã tập rồi khôi phục. Bắt Đầu chỉ hiện ngày của giáo án đang dùng và lịch sử đọc được sau khi lưu trữ. |
-| KH3 | Thêm, sửa, sao chép, sắp xếp, lưu trữ và khôi phục ngày. Tên buổi đã ghi được giữ sau khi đổi tên ngày. |
-| KH4 | Xoay vòng đúng thứ tự kể cả khi bỏ ngày hoặc lưu buổi rỗng. Có thể dời và hủy một lần xuất hiện trong lịch tuần mà các tuần khác giữ nguyên. |
-| KH5 | Đổi bài trước hiệp đầu, tải lại, lưu buổi rồi kiểm tra đúng nhãn bài, PR và gợi ý. Đổi bài sau khi đã hoàn thành hiệp không tác động đến dữ liệu. |
-| KH6 | Bản sao lưu mới phục hồi được giáo án, lịch dời và bài thay thế. Dữ liệu cũ vẫn mở được với chế độ tuần mặc định. Kiểm thử hồi quy, lint và kiểm tra kiểu dữ liệu đều đạt. |
-| KH7 | Các bài thuộc cùng nhóm nằm cạnh nhau. Chọn một nhóm chỉ hiện bài của nhóm đó. Tìm `xo` thấy bài kéo xô. Bài tùy chỉnh có thể được chọn từ **Khác**. |
-| KH8 | Chọn, đổi và bỏ bài dự phòng từ Lịch Trình. Bắt đầu buổi, bấm đổi một lần để dùng bài đã đặt sẵn, giữ số hiệp và khoảng rep. Tải lại vẫn thấy bài thực tế. Sau khi ghi hiệp, Lịch Sử hiển thị tên bài đã thực hiện. Hộp chọn giữ kích thước khi đổi nhóm và khi tìm kiếm không có kết quả. |
-| KH9 | Hiển thị tên tiếng Anh của bài có sẵn trên dữ liệu mới, dữ liệu đã lưu và bản sao lưu cũ. Tìm `bench press` hoặc `day nguc ngang` đều thấy Barbell Bench Press. Kiểm tra nhóm cơ và điều hướng vẫn dùng tiếng Việt, lịch sử và PR giữ đúng mã bài. |
-| KH10 | Tracker mới và tracker đã lưu đều có danh mục mở rộng. Lọc theo nhóm, tìm một bài nhập rồi thêm vào ngày tập và tải lại. Có thể chọn bài nhập làm bài thay thế. Kiểm tra bản sao lưu cũ, mã bài mẫu, dữ liệu tùy chỉnh và hộp chọn ở màn hẹp. |
-| KH11 | Tracker đọc và lưu dữ liệu của tài khoản đã xác minh trên Supabase. Tải lại vẫn thấy dữ liệu đã đồng bộ. Tài khoản khác và khách không truy cập được dữ liệu riêng. |
-| KH12 | Lần đầu xác thực tài khoản chưa có bản tracker, app tự tạo bản trống và mở Tổng Quan. Thư viện hệ thống có sẵn. Giáo án, lịch sử, dữ liệu dinh dưỡng đã ghi, cân nặng và mục tiêu bắt đầu trống. Đăng nhập lại dùng bản đã có. Hai phiên cùng mở lần đầu dùng một bản ghi. |
-| KH13 | Người dùng có bản tracker cũ trong trình duyệt có thể nhập lịch sử và thiết lập vào tài khoản đã đăng nhập. App yêu cầu xác nhận trước khi thay dữ liệu tài khoản. |
+| Mã   | Kiểm tra                                                                                                                                                                                                                                                                                   |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| KH1  | Tạo trống, sao chép mẫu, đổi tên, chọn giáo án và tải lại. Ngày và bài của bản sao có mã riêng, cấu hình giữ đúng và lịch sử gốc vẫn thuộc bản gốc.                                                                                                                                        |
+| KH2  | Xóa giáo án nháp, lưu trữ giáo án đã tập rồi khôi phục. Bắt Đầu chỉ hiện ngày của giáo án đang dùng và lịch sử đọc được sau khi lưu trữ.                                                                                                                                                   |
+| KH3  | Thêm, sửa, sao chép, sắp xếp, lưu trữ và khôi phục ngày. Tên buổi đã ghi được giữ sau khi đổi tên ngày.                                                                                                                                                                                    |
+| KH4  | Xoay vòng đúng thứ tự kể cả khi bỏ ngày hoặc lưu buổi rỗng. Có thể dời và hủy một lần xuất hiện trong lịch tuần mà các tuần khác giữ nguyên.                                                                                                                                               |
+| KH5  | Đổi bài trước hiệp đầu, tải lại, lưu buổi rồi kiểm tra đúng nhãn bài, PR và gợi ý. Đổi bài sau khi đã hoàn thành hiệp không tác động đến dữ liệu.                                                                                                                                          |
+| KH6  | Bản sao lưu mới phục hồi được giáo án, lịch dời và bài thay thế. Dữ liệu cũ vẫn mở được với chế độ tuần mặc định. Kiểm thử hồi quy, lint và kiểm tra kiểu dữ liệu đều đạt.                                                                                                                 |
+| KH7  | Các bài thuộc cùng nhóm nằm cạnh nhau. Chọn một nhóm chỉ hiện bài của nhóm đó. Tìm `xo` thấy bài kéo xô. Bài tùy chỉnh có thể được chọn từ **Khác**.                                                                                                                                       |
+| KH8  | Chọn, đổi và bỏ bài dự phòng từ Lịch Trình. Bắt đầu buổi, bấm đổi một lần để dùng bài đã đặt sẵn, giữ số hiệp và khoảng rep. Tải lại vẫn thấy bài thực tế. Sau khi ghi hiệp, Lịch Sử hiển thị tên bài đã thực hiện. Hộp chọn giữ kích thước khi đổi nhóm và khi tìm kiếm không có kết quả. |
+| KH9  | Hiển thị tên tiếng Anh của bài có sẵn trên dữ liệu mới, dữ liệu đã lưu và bản sao lưu cũ. Tìm `bench press` hoặc `day nguc ngang` đều thấy Barbell Bench Press. Kiểm tra nhóm cơ và điều hướng vẫn dùng tiếng Việt, lịch sử và PR giữ đúng mã bài.                                         |
+| KH10 | Tracker mới và tracker đã lưu đều có danh mục mở rộng. Lọc theo nhóm, tìm một bài nhập rồi thêm vào ngày tập và tải lại. Có thể chọn bài nhập làm bài thay thế. Kiểm tra bản sao lưu cũ, mã bài mẫu, dữ liệu tùy chỉnh và hộp chọn ở màn hẹp.                                              |
+| KH11 | Tracker đọc và lưu dữ liệu của tài khoản đã xác minh trên Supabase. Tải lại vẫn thấy dữ liệu đã đồng bộ. Tài khoản khác và khách không truy cập được dữ liệu riêng.                                                                                                                        |
+| KH12 | Lần đầu xác thực tài khoản chưa có bản tracker, app tự tạo bản trống và mở Tổng Quan. Thư viện hệ thống có sẵn. Giáo án, lịch sử, dữ liệu dinh dưỡng đã ghi, cân nặng và mục tiêu bắt đầu trống. Đăng nhập lại dùng bản đã có. Hai phiên cùng mở lần đầu dùng một bản ghi.                 |
+| KH13 | Người dùng có bản tracker cũ trong trình duyệt có thể nhập lịch sử và thiết lập vào tài khoản đã đăng nhập. App yêu cầu xác nhận trước khi thay dữ liệu tài khoản.                                                                                                                         |
 
 ## Tracker cá nhân trên Supabase
 

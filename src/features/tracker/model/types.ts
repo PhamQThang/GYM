@@ -3,15 +3,11 @@ export type WorkoutStatus = 'IN_PROGRESS' | 'REVIEWING' | 'COMPLETED';
 export type SetStatus = 'PLANNED' | 'COMPLETED' | 'SKIPPED';
 import type { FoodBasis, MacroKey } from '../../nutrition/model/meal-planning';
 
-export type MealStatus = 'PLANNED' | 'CONSUMED' | 'MISSED' | 'SKIPPED' | 'MISSING';
+export type MealStatus =
+  'PLANNED' | 'CONSUMED' | 'MISSED' | 'SKIPPED' | 'MISSING';
 
 export type TabId =
-  | 'overview'
-  | 'workout'
-  | 'nutrition'
-  | 'progress'
-  | 'history'
-  | 'settings';
+  'overview' | 'workout' | 'nutrition' | 'progress' | 'history' | 'settings';
 
 export type WorkoutTabId = 'active' | 'program' | 'library';
 export type WorkoutScheduleMode = 'weekly' | 'rotation';
@@ -65,7 +61,10 @@ export interface WorkoutDay {
   is_modified: boolean;
 }
 
-export type WorkoutDayFields = Pick<WorkoutDay, 'name' | 'day_of_week' | 'focus' | 'notes'>;
+export type WorkoutDayFields = Pick<
+  WorkoutDay,
+  'name' | 'day_of_week' | 'focus' | 'notes'
+>;
 
 export interface WorkoutScheduleOverride {
   workout_day_id: string;

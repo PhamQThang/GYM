@@ -1,4 +1,5 @@
 # PULSE / KINETIC — Gym Tracker
+
 [![CI](https://github.com/PhamQThang/GYM/actions/workflows/ci.yml/badge.svg)](https://github.com/PhamQThang/GYM/actions/workflows/ci.yml)
 
 A personal gym, workout, nutrition, and progress tracking dashboard designed for swift, distraction-free logging with a premium dark glassmorphism aesthetic.
@@ -7,7 +8,7 @@ A personal gym, workout, nutrition, and progress tracking dashboard designed for
 
 [Open the live demo](https://untitled-gules-theta.vercel.app)
 
-*(Note: Screenshot assets are currently missing from the repository.)*
+_(Note: Screenshot assets are currently missing from the repository.)_
 
 ## Key Features
 
@@ -44,16 +45,19 @@ The supported runtime range is declared in `package.json`; npm and
 `package-lock.json` are the dependency source of truth.
 
 1. **Install Dependencies**
+
    ```bash
    npm ci
    ```
 
 2. **Run the Development Server**
+
    ```bash
    npm run dev
    ```
 
 3. **Validation Commands**
+
    ```bash
    npm run lint  # ESLint
    npm run typecheck

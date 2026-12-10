@@ -19,13 +19,13 @@ Date: 2026-11-25 (Asia/Ho_Chi_Minh).
 at `D:/projects/untitled-baseline-audit` was used for clean HEAD checks while subagents
 edited the main working tree. It shares the installed node_modules through a junction.
 
-| Check | Baseline result |
-| --- | --- |
-| `npm ci` | Passed with the existing lockfile |
-| `npm run lint` | Passed on clean HEAD |
-| `npm run typecheck` | Passed on clean HEAD |
-| `npm test` | 4 files, 31 tests passed on clean HEAD |
-| `npm run build` | Passed on clean HEAD |
+| Check               | Baseline result                        |
+| ------------------- | -------------------------------------- |
+| `npm ci`            | Passed with the existing lockfile      |
+| `npm run lint`      | Passed on clean HEAD                   |
+| `npm run typecheck` | Passed on clean HEAD                   |
+| `npm test`          | 4 files, 31 tests passed on clean HEAD |
+| `npm run build`     | Passed on clean HEAD                   |
 
 Local runtime was Node 22.17.0 / npm 10.9.2. CI previously used Node 20, outside the
 installed Vitest/Supabase engine ranges. CI now reads `.nvmrc` (Node 22), and
@@ -38,11 +38,11 @@ release; a passing build does not clear these findings.
 
 ## Work ownership and implementation
 
-| Owner | Delivered scope |
-| --- | --- |
-| Agent A | P0-02 persistence, v0–v3 migration, current user identity, reset, hydration and mutation guards |
-| Agent B | P0-02 backup/export/import validation, legacy compatibility, Settings warnings and regression tests |
-| Agent C | First P0-03 SQL hardening slice, local PostgreSQL tests and database audit |
+| Owner         | Delivered scope                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| Agent A       | P0-02 persistence, v0–v3 migration, current user identity, reset, hydration and mutation guards     |
+| Agent B       | P0-02 backup/export/import validation, legacy compatibility, Settings warnings and regression tests |
+| Agent C       | First P0-03 SQL hardening slice, local PostgreSQL tests and database audit                          |
 | Primary agent | Baseline/runtime/CI, routing integration, review, local environment configuration and documentation |
 
 ### P0-01: verified baseline, with browser limitation
@@ -116,17 +116,17 @@ and restorability have not been verified. It is not evidence of a tested rollbac
 
 After all code changes and cross-review fixes:
 
-| Check | Result |
-| --- | --- |
-| `npm run lint` | Passed |
-| `npm run typecheck` | Passed |
-| `npm test` | 5 files, 112 tests passed (baseline: 31) |
-| `npm run build` | Passed; 2,307 modules transformed |
-| `git diff --check` | Passed |
-| CI YAML parse | Passed; two jobs configured |
-| Runtime metadata | package.json and package-lock.json engines match |
-| React Router matching | Both workout subroutes match explicit routes, not fallback |
-| SQL clean / upgrade suites | Passed on disposable PostgreSQL 17; see database audit |
+| Check                      | Result                                                     |
+| -------------------------- | ---------------------------------------------------------- |
+| `npm run lint`             | Passed                                                     |
+| `npm run typecheck`        | Passed                                                     |
+| `npm test`                 | 5 files, 112 tests passed (baseline: 31)                   |
+| `npm run build`            | Passed; 2,307 modules transformed                          |
+| `git diff --check`         | Passed                                                     |
+| CI YAML parse              | Passed; two jobs configured                                |
+| Runtime metadata           | package.json and package-lock.json engines match           |
+| React Router matching      | Both workout subroutes match explicit routes, not fallback |
+| SQL clean / upgrade suites | Passed on disposable PostgreSQL 17; see database audit     |
 
 No browser-rendered UI test or GitHub-hosted CI run is included in these results.
 The temporary baseline preview server and disposable PostgreSQL cluster were stopped.
@@ -153,7 +153,6 @@ persisted v4 data; use a retained pre-migration copy when testing an older build
 Do not downgrade the persistence version against migrated data as a rollback shortcut.
 SQL 003 runs transactionally; do not restore insecure policies or email-only linking
 as an automatic rollback. Use disposable DB snapshots or a reviewed forward fix.
-
 
 ## 2026-11-26 follow-up
 

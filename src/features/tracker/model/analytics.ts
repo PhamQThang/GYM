@@ -4,8 +4,19 @@
  * No UI, no side-effects — all functions are deterministic given the same inputs.
  */
 
-import { WorkoutSession, WorkoutSet, WorkoutExercise, Exercise, WeightLog, MealItem, User } from './types';
-import { loggedMacros, type MacroKey } from '../../nutrition/model/macro-values';
+import {
+  WorkoutSession,
+  WorkoutSet,
+  WorkoutExercise,
+  Exercise,
+  WeightLog,
+  MealItem,
+  User
+} from './types';
+import {
+  loggedMacros,
+  type MacroKey
+} from '../../nutrition/model/macro-values';
 
 export function getTrackerDisplayUser(user: User) {
   return {
@@ -15,7 +26,7 @@ export function getTrackerDisplayUser(user: User) {
     target_calories: user.target_calories || null,
     target_protein: user.target_protein || null,
     target_carbs: user.target_carbs || null,
-    target_fat: user.target_fat || null,
+    target_fat: user.target_fat || null
   };
 }
 
@@ -24,7 +35,10 @@ export function getTrackerDisplayUser(user: User) {
 // ─────────────────────────────────────────────────
 
 const vietnamDateKey = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
 });
 
 /**
@@ -43,7 +57,7 @@ export function toLocalDateKey(d: Date | string): string {
  */
 export function localDateKeyToVietnamNoonIso(dateKey: string): string {
   const match = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!match) return new Date().toISOString(); 
+  if (!match) return new Date().toISOString();
   return `${match[1]}-${match[2]}-${match[3]}T05:00:00.000Z`;
 }
 
@@ -59,11 +73,11 @@ export function shiftDateKey(dateKey: string, days: number): string {
 // ─────────────────────────────────────────────────
 
 export interface WeeklyVolume {
-  weekLabel: string;  // e.g. "T1 (01 Th10 – 07 Th10)"
-  weekKey: string;    // ISO week key "2026-W41"
-  volume: number;     // total kg lifted (weight × reps)
-  sessions: number;   // number of sessions that week
-  pctOfMax: number;   // 0–100, relative to max week
+  weekLabel: string; // e.g. "T1 (01 Th10 – 07 Th10)"
+  weekKey: string; // ISO week key "2026-W41"
+  volume: number; // total kg lifted (weight × reps)
+  sessions: number; // number of sessions that week
+  pctOfMax: number; // 0–100, relative to max week
   change: string | null; // "+8.2%" vs previous week, null for first
 }
 
@@ -72,7 +86,7 @@ export interface PersonalRecord {
   exerciseName: string;
   muscleGroup: string;
   bestSet: WorkoutSet;
-  achievedAt: string;  // ISO date string of the session
+  achievedAt: string; // ISO date string of the session
   sessionId: string;
 }
 
@@ -90,12 +104,14 @@ export interface PersonalRecord {
  * - If there was no training today, the streak still includes yesterday if it was active.
  */
 export function calculateWorkoutStreak(history: WorkoutSession[]): number {
-  const completed = history.filter(s => s.status === 'COMPLETED' && s.start_time);
+  const completed = history.filter(
+    (s) => s.status === 'COMPLETED' && s.start_time
+  );
   if (completed.length === 0) return 0;
 
   // Get unique training dates as YYYY-MM-DD strings in LOCAL time
   const trainingDates = new Set(
-    completed.map(s => toLocalDateKey(s.start_time))
+    completed.map((s) => toLocalDateKey(s.start_time))
   );
 
   const today = new Date();
@@ -130,13 +146,20 @@ function isoWeekKey(date: Date): string {
   d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
   const week1 = new Date(d.getFullYear(), 0, 4);
-  const weekNum = 1 + Math.round(((d.getTime() - week1.getTime()) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7);
+  const weekNum =
+    1 +
+    Math.round(
+      ((d.getTime() - week1.getTime()) / 86400000 -
+        3 +
+        ((week1.getDay() + 6) % 7)) /
+        7
+    );
   return `${d.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
 }
 
 /** Returns monday–sunday date range label in Vietnamese short format */
 function weekRangeLabel(weekKey: string, sessions: WorkoutSession[]): string {
-  const sessionsInWeek = sessions.filter(s => {
+  const sessionsInWeek = sessions.filter((s) => {
     const d = new Date(s.start_time);
     return isoWeekKey(d) === weekKey;
   });
@@ -153,7 +176,10 @@ function weekRangeLabel(weekKey: string, sessions: WorkoutSession[]): string {
   const sunday = new Date(monday);
   sunday.setDate(monday.getDate() + 6);
 
-  const fmt = (d: Date) => d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }).replace('/', ' Th');
+  const fmt = (d: Date) =>
+    d
+      .toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })
+      .replace('/', ' Th');
   return `${fmt(monday)} – ${fmt(sunday)}`;
 }
 
@@ -167,11 +193,13 @@ export function calculateWeeklyVolume(
   setHistory: WorkoutSet[],
   maxWeeks = 8
 ): WeeklyVolume[] {
-  const completed = history.filter(s => s.status === 'COMPLETED' && s.start_time);
+  const completed = history.filter(
+    (s) => s.status === 'COMPLETED' && s.start_time
+  );
   if (completed.length === 0) return [];
 
   // Build a map: sessionId → session
-  const sessionMap = new Map(completed.map(s => [s.id, s]));
+  const sessionMap = new Map(completed.map((s) => [s.id, s]));
 
   // Group volume by week key
   const weekMap = new Map<string, { volume: number; sessions: Set<string> }>();
@@ -194,7 +222,7 @@ export function calculateWeeklyVolume(
   const sortedKeys = Array.from(weekMap.keys()).sort();
   const recentKeys = sortedKeys.slice(-maxWeeks);
 
-  const volumes = recentKeys.map(k => weekMap.get(k)!.volume);
+  const volumes = recentKeys.map((k) => weekMap.get(k)!.volume);
   const maxVol = Math.max(...volumes, 1);
 
   return recentKeys.map((weekKey) => {
@@ -230,7 +258,10 @@ export function calculateWeeklyVolume(
       volume: Math.round(data.volume),
       sessions: data.sessions.size,
       pctOfMax: Math.round((data.volume / maxVol) * 100),
-      change: changeNum !== null ? `${changeNum >= 0 ? '+' : ''}${changeNum.toFixed(1)}%` : null,
+      change:
+        changeNum !== null
+          ? `${changeNum >= 0 ? '+' : ''}${changeNum.toFixed(1)}%`
+          : null
     };
   });
 }
@@ -259,7 +290,7 @@ export function derivePRsInSession(
   workoutExercises: Pick<WorkoutExercise, 'id' | 'exercise_id'>[]
 ): Set<string> {
   const prIds = new Set<string>();
-  const weMap = new Map(workoutExercises.map(we => [we.id, we]));
+  const weMap = new Map(workoutExercises.map((we) => [we.id, we]));
 
   // Group active sets by exerciseId
   const sessionExerciseSets = new Map<string, WorkoutSet[]>();
@@ -285,7 +316,7 @@ export function derivePRsInSession(
     if (!exId) continue;
     const e1 = e1RM(s.weight, s.reps);
     if (e1 > (historicalBest.get(exId) || 0)) {
-       historicalBest.set(exId, e1);
+      historicalBest.set(exId, e1);
     }
   }
 
@@ -295,20 +326,20 @@ export function derivePRsInSession(
     let maxSessionE1rm = 0;
 
     for (let i = 0; i < sets.length; i++) {
-       const set = sets[i];
-       if (!set) continue;
-       const e1 = e1RM(set.weight, set.reps);
-       if (e1 >= maxSessionE1rm) {
-         maxSessionE1rm = e1;
-         sessionBestSet = set; // Takes the latest tie-breaker
-       }
+      const set = sets[i];
+      if (!set) continue;
+      const e1 = e1RM(set.weight, set.reps);
+      if (e1 >= maxSessionE1rm) {
+        maxSessionE1rm = e1;
+        sessionBestSet = set; // Takes the latest tie-breaker
+      }
     }
 
     if (sessionBestSet && maxSessionE1rm > 0) {
-       const hBest = historicalBest.get(exId) || 0;
-       if (maxSessionE1rm > hBest) {
-          prIds.add(sessionBestSet.id);
-       }
+      const hBest = historicalBest.get(exId) || 0;
+      if (maxSessionE1rm > hBest) {
+        prIds.add(sessionBestSet.id);
+      }
     }
   }
 
@@ -325,28 +356,39 @@ export function calculatePersonalRecords(
   workoutExercises: Pick<WorkoutExercise, 'id' | 'exercise_id'>[],
   exercises: Pick<Exercise, 'id' | 'name' | 'primary_muscle'>[]
 ): PersonalRecord[] {
-  const prMap = new Map<string, { bestSet: WorkoutSet; sessionId: string; e1rm: number }>();
+  const prMap = new Map<
+    string,
+    { bestSet: WorkoutSet; sessionId: string; e1rm: number }
+  >();
 
-  const sessionMap = new Map(workoutSessions.map(s => [s.id, s]));
-  const weMap = new Map(workoutExercises.map(we => [we.id, we]));
+  const sessionMap = new Map(workoutSessions.map((s) => [s.id, s]));
+  const weMap = new Map(workoutExercises.map((we) => [we.id, we]));
 
   for (const set of setHistory) {
     if (set.status !== 'COMPLETED') continue;
-    const exId = set.exercise_id ?? weMap.get(set.workout_exercise_id)?.exercise_id;
+    const exId =
+      set.exercise_id ?? weMap.get(set.workout_exercise_id)?.exercise_id;
     if (!exId) continue;
     const currentE1RM = e1RM(set.weight, set.reps);
     if (currentE1RM <= 0) continue;
 
     const existing = prMap.get(exId);
-    if (!existing || currentE1RM > existing.e1rm ||
-       (currentE1RM === existing.e1rm && set.session_id !== existing.sessionId)) {
-      prMap.set(exId, { bestSet: set, sessionId: set.session_id, e1rm: currentE1RM });
+    if (
+      !existing ||
+      currentE1RM > existing.e1rm ||
+      (currentE1RM === existing.e1rm && set.session_id !== existing.sessionId)
+    ) {
+      prMap.set(exId, {
+        bestSet: set,
+        sessionId: set.session_id,
+        e1rm: currentE1RM
+      });
     }
   }
 
   const results: PersonalRecord[] = [];
   for (const [exerciseId, { bestSet, sessionId }] of prMap.entries()) {
-    const exercise = exercises.find(e => e.id === exerciseId);
+    const exercise = exercises.find((e) => e.id === exerciseId);
     const session = sessionMap.get(sessionId);
     if (!exercise || !session) continue;
 
@@ -356,7 +398,7 @@ export function calculatePersonalRecords(
       muscleGroup: exercise.primary_muscle,
       bestSet,
       achievedAt: session.start_time,
-      sessionId,
+      sessionId
     });
   }
 
@@ -372,20 +414,37 @@ export function formatVietnamDate(isoString: string): string {
   if (!isoString) return '';
   const d = new Date(isoString);
   if (isNaN(d.getTime())) return isoString;
-  return d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: 'long', year: 'numeric' });
+  return d.toLocaleDateString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric'
+  });
 }
 
 /** Formats an ISO date string into short Vietnamese: "28 Th10" */
 export function formatVietnamShortDate(isoString: string): string {
   const d = new Date(isoString);
   if (isNaN(d.getTime())) return isoString;
-  const key = /^\d{4}-\d{2}-\d{2}$/.test(isoString) ? isoString : toLocalDateKey(d);
+  const key = /^\d{4}-\d{2}-\d{2}$/.test(isoString)
+    ? isoString
+    : toLocalDateKey(d);
   return `${key.slice(8, 10)} Th${Number(key.slice(5, 7))}`;
 }
 
 /** Formats today's date in Vietnamese weekday + date format */
-export function formatTodayVietnamese(today = toLocalDateKey(new Date())): string {
-  const weekdays = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+export function formatTodayVietnamese(
+  today = toLocalDateKey(new Date())
+): string {
+  const weekdays = [
+    'Chủ Nhật',
+    'Thứ Hai',
+    'Thứ Ba',
+    'Thứ Tư',
+    'Thứ Năm',
+    'Thứ Sáu',
+    'Thứ Bảy'
+  ];
   const weekday = weekdays[new Date(today + 'T00:00:00Z').getUTCDay()];
   return `${weekday}, ${formatVietnamShortDate(today)} ${today.slice(0, 4)}`;
 }
@@ -400,7 +459,6 @@ export function getVietnameseGreeting(): string {
   return 'Chào buổi tối';
 }
 
-
 /**
  * Returns the weight delta over the last 7 days from WeightLog data.
  * Determines the latest log by date, then finds a comparison log ~7 days prior.
@@ -410,20 +468,30 @@ export function calculateWeeklyWeightDelta(logs: WeightLog[]): number | null {
   if (logs.length < 2) return null;
 
   // 1. Parse dates using real data model formats
-  const parsedLogs = logs.map(log => {
+  const parsedLogs = logs
+    .map((log) => {
       let d: Date;
       const dateStr = log.date;
       if (!dateStr) return { log, time: NaN, dateKey: '' };
       const viMatch = dateStr.match(/^(\d{1,2})\s+Th(\d{1,2})$/i);
       if (viMatch && viMatch[1] && viMatch[2]) {
-        d = new Date(new Date().getFullYear(), parseInt(viMatch[2], 10) - 1, parseInt(viMatch[1], 10));
+        d = new Date(
+          new Date().getFullYear(),
+          parseInt(viMatch[2], 10) - 1,
+          parseInt(viMatch[1], 10)
+        );
       } else if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
         d = new Date(dateStr);
       } else {
         d = new Date(`${log.date} ${new Date().getFullYear()}`);
       }
-      return { log, time: d.getTime(), dateKey: isNaN(d.getTime()) ? '' : toLocalDateKey(d) };
-  }).filter(item => item.dateKey !== '');
+      return {
+        log,
+        time: d.getTime(),
+        dateKey: isNaN(d.getTime()) ? '' : toLocalDateKey(d)
+      };
+    })
+    .filter((item) => item.dateKey !== '');
 
   if (parsedLogs.length < 2) return null;
 
@@ -442,13 +510,13 @@ export function calculateWeeklyWeightDelta(logs: WeightLog[]): number | null {
   let minDiff = Infinity;
 
   for (let i = 0; i < parsedLogs.length - 1; i++) {
-     const item = parsedLogs[i];
-     if (!item) continue;
-     const diffDays = Math.abs(item.time - targetTime) / (1000 * 60 * 60 * 24);
-     if (diffDays < minDiff) {
-       minDiff = diffDays;
-       bestItem = item;
-     }
+    const item = parsedLogs[i];
+    if (!item) continue;
+    const diffDays = Math.abs(item.time - targetTime) / (1000 * 60 * 60 * 24);
+    if (diffDays < minDiff) {
+      minDiff = diffDays;
+      bestItem = item;
+    }
   }
 
   // If closest is further than 4 days, it's not meaningful as a "weekly" delta
@@ -462,7 +530,9 @@ export function calculateWeeklyWeightDelta(logs: WeightLog[]): number | null {
  * Includes available observations from D-6 to D using local calendar boundaries.
  * Does not mutate source arrays.
  */
-export function calculateWeightMovingAverage(logs: WeightLog[]): (WeightLog & { ma7: number | null })[] {
+export function calculateWeightMovingAverage(
+  logs: WeightLog[]
+): (WeightLog & { ma7: number | null })[] {
   // Sort logs by date to ensure proper processing
   const sorted = [...logs].sort((a, b) => a.date.localeCompare(b.date));
 
@@ -471,7 +541,11 @@ export function calculateWeightMovingAverage(logs: WeightLog[]): (WeightLog & { 
     const dMatch = log.date.match(/^(\d{4})-(\d{2})-(\d{2})/);
     let currentMs = 0;
     if (dMatch) {
-      currentMs = new Date(parseInt(dMatch[1] || '0', 10), parseInt(dMatch[2] || '0', 10) - 1, parseInt(dMatch[3] || '0', 10)).getTime();
+      currentMs = new Date(
+        parseInt(dMatch[1] || '0', 10),
+        parseInt(dMatch[2] || '0', 10) - 1,
+        parseInt(dMatch[3] || '0', 10)
+      ).getTime();
     } else {
       const d = new Date(log.date);
       d.setHours(0, 0, 0, 0);
@@ -482,7 +556,11 @@ export function calculateWeightMovingAverage(logs: WeightLog[]): (WeightLog & { 
       const match = wLog.date.match(/^(\d{4})-(\d{2})-(\d{2})/);
       let wMs;
       if (match) {
-        wMs = new Date(parseInt(match[1] || '0', 10), parseInt(match[2] || '0', 10) - 1, parseInt(match[3] || '0', 10)).getTime();
+        wMs = new Date(
+          parseInt(match[1] || '0', 10),
+          parseInt(match[2] || '0', 10) - 1,
+          parseInt(match[3] || '0', 10)
+        ).getTime();
       } else {
         const wd = new Date(wLog.date);
         wd.setHours(0, 0, 0, 0);
@@ -506,13 +584,14 @@ export function calculateWeightMovingAverage(logs: WeightLog[]): (WeightLog & { 
 /** Duration in minutes between two ISO strings */
 export function durationMinutes(startIso: string, endIso?: string): number {
   if (!endIso) return 0;
-  return Math.floor((new Date(endIso).getTime() - new Date(startIso).getTime()) / 60000);
+  return Math.floor(
+    (new Date(endIso).getTime() - new Date(startIso).getTime()) / 60000
+  );
 }
 
 // ─────────────────────────────────────────────────
 // NUTRITION AND MACRO AGGREGATION
 // ─────────────────────────────────────────────────
-
 
 export interface DailyNutrition {
   day: string; // "Hôm Nay" or "28 Th10"
@@ -530,7 +609,9 @@ export interface DailyNutrition {
  * Legacy items without a `logged_at` field are discarded to prevent artificially inflating
  * today's data and preserving strict day-to-day data accuracy.
  */
-export function calculateNutritionHistory(mealItems: MealItem[]): DailyNutrition[] {
+export function calculateNutritionHistory(
+  mealItems: MealItem[]
+): DailyNutrition[] {
   const history: DailyNutrition[] = [];
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -551,7 +632,6 @@ export function calculateNutritionHistory(mealItems: MealItem[]): DailyNutrition
     });
   }
 
-
   const byDay = new Map<string, MealItem[]>();
   for (const item of mealItems) {
     if (!item.logged_at) continue;
@@ -561,12 +641,15 @@ export function calculateNutritionHistory(mealItems: MealItem[]): DailyNutrition
     else byDay.set(key, [item]);
   }
 
-  return history.map(day => {
+  return history.map((day) => {
     const { totals, unknown } = loggedMacros(byDay.get(day.dateKey) ?? []);
     return {
-      ...day, pro: Math.round(totals.protein), carb: Math.round(totals.carbs),
-      fat: Math.round(totals.fat), calories: Math.round(totals.calories),
-      ...(unknown.size > 0 && { unknown: [...unknown] }),
+      ...day,
+      pro: Math.round(totals.protein),
+      carb: Math.round(totals.carbs),
+      fat: Math.round(totals.fat),
+      calories: Math.round(totals.calories),
+      ...(unknown.size > 0 && { unknown: [...unknown] })
     };
   });
 }
@@ -581,9 +664,20 @@ export interface CalorieAdherence {
   remaining: number;
 }
 
-export function calculateCalorieAdherence(mealItems: MealItem[], user: User): CalorieAdherence {
+export function calculateCalorieAdherence(
+  mealItems: MealItem[],
+  user: User
+): CalorieAdherence {
   const history = calculateNutritionHistory(mealItems);
-  const today = history[history.length - 1] ?? { calories: 0, pro: 0, carb: 0, fat: 0, day: '', dateKey: '', active: false };
+  const today = history[history.length - 1] ?? {
+    calories: 0,
+    pro: 0,
+    carb: 0,
+    fat: 0,
+    day: '',
+    dateKey: '',
+    active: false
+  };
   const target = Number(user.target_calories);
   if (isNaN(target) || !isFinite(target) || target <= 0) {
     return {
@@ -603,4 +697,3 @@ export function calculateCalorieAdherence(mealItems: MealItem[], user: User): Ca
     remaining: Math.max(0, target - today.calories)
   };
 }
-

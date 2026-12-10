@@ -20,10 +20,21 @@ export function GoogleSignInButton() {
     }
   }
 
-  return <>
-    <button type="button" className={buttonClass} disabled={redirecting} onClick={() => void start()}>
-      {redirecting ? 'Đang mở Google…' : 'Tiếp tục với Google'}
-    </button>
-    {error && <AuthNotice error>Chưa thể mở đăng nhập Google. Vui lòng thử lại.</AuthNotice>}
-  </>;
+  return (
+    <>
+      <button
+        type="button"
+        className={buttonClass}
+        disabled={redirecting}
+        onClick={() => void start()}
+      >
+        {redirecting ? 'Đang mở Google…' : 'Tiếp tục với Google'}
+      </button>
+      {error && (
+        <AuthNotice error>
+          Chưa thể mở đăng nhập Google. Vui lòng thử lại.
+        </AuthNotice>
+      )}
+    </>
+  );
 }

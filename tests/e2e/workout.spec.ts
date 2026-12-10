@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { PersonalTrackerBackup } from '../../src/features/tracker/api/personal-tracker';
-import type { WorkoutSession, WorkoutSet } from '../../src/features/tracker/model/types';
+import type {
+  WorkoutSession,
+  WorkoutSet
+} from '../../src/features/tracker/model/types';
 import { mockTracker, owner } from './tracker-fixture';
 
 const slotId = 'test-slot';
@@ -8,12 +11,13 @@ const exerciseId = 'test-smith';
 const fallbackId = 'test-pec-deck';
 const dayId = 'test-day';
 const programId = 'test-program';
-const fallbackName = 'Ép ngực với máy Pec Deck có đệm tựa lưng và tay cầm điều chỉnh';
+const fallbackName =
+  'Ép ngực với máy Pec Deck có đệm tựa lưng và tay cầm điều chỉnh';
 const fixedTime = new Date('2026-12-09T05:00:00Z');
 
 function workoutFixture(): PersonalTrackerBackup {
   const flags = { is_system: false, is_modified: true };
-  const sessions: WorkoutSession[] = [3, 4, 5, 6, 7, 8].map(date => ({
+  const sessions: WorkoutSession[] = [3, 4, 5, 6, 7, 8].map((date) => ({
     id: 'history-' + date,
     user_id: owner,
     workout_day_id: dayId,
@@ -21,7 +25,7 @@ function workoutFixture(): PersonalTrackerBackup {
     end_time: '2026-12-0' + date + 'T05:10:00Z',
     status: 'COMPLETED',
     total_volume: 0,
-    ...(date === 7 && { exercise_substitutions: { [slotId]: fallbackId } }),
+    ...(date === 7 && { exercise_substitutions: { [slotId]: fallbackId } })
   }));
   const sets: WorkoutSet[] = [
     { weight: 8.03, reps: 8 },
@@ -29,64 +33,144 @@ function workoutFixture(): PersonalTrackerBackup {
     { weight: 50, reps: 10 },
     { weight: 52.5, reps: 7 },
     { weight: 35, reps: 9, exercise_id: fallbackId },
-    { weight: 50, reps: 8 },
+    { weight: 50, reps: 8 }
   ].map((set, index) => ({
     ...set,
     id: 'historical-set-' + index,
     session_id: sessions[index]!.id,
     workout_exercise_id: slotId,
     set_number: 1,
-    status: 'COMPLETED',
+    status: 'COMPLETED'
   }));
   return {
-    app: 'PULSE', schema_version: 1, exported_at: fixedTime.toISOString(),
+    app: 'PULSE',
+    schema_version: 1,
+    exported_at: fixedTime.toISOString(),
     data: {
       user: {
-        id: owner, name: 'Người thử', current_weight: 0, target_weight: 0, weight_unit: 'kg',
-        target_calories: 0, target_protein: 0, target_carbs: 0, target_fat: 0, energy_unit: 'kcal', soundEnabled: false,
+        id: owner,
+        name: 'Người thử',
+        current_weight: 0,
+        target_weight: 0,
+        weight_unit: 'kg',
+        target_calories: 0,
+        target_protein: 0,
+        target_carbs: 0,
+        target_fat: 0,
+        energy_unit: 'kcal',
+        soundEnabled: false
       },
-      exercises: [{ id: exerciseId, name: 'Đẩy ngực trên với máy Smith' }, { id: fallbackId, name: fallbackName }]
-        .map(exercise => ({ ...exercise, ...flags, primary_muscle: 'Ngực', secondary_muscles: [], type: 'Machine' })),
-      programs: [{ ...flags, id: programId, name: 'Giáo án thử', phase: '', description: '' }],
+      exercises: [
+        { id: exerciseId, name: 'Đẩy ngực trên với máy Smith' },
+        { id: fallbackId, name: fallbackName }
+      ].map((exercise) => ({
+        ...exercise,
+        ...flags,
+        primary_muscle: 'Ngực',
+        secondary_muscles: [],
+        type: 'Machine'
+      })),
+      programs: [
+        {
+          ...flags,
+          id: programId,
+          name: 'Giáo án thử',
+          phase: '',
+          description: ''
+        }
+      ],
       activeProgramId: programId,
-      workoutDays: [{ ...flags, id: dayId, program_id: programId, name: 'Push', day_of_week: 3, is_active: true, focus: '', notes: '' }],
-      workoutExercises: [{
-        ...flags, id: slotId, workout_day_id: dayId, exercise_id: exerciseId, fallback_exercise_id: fallbackId,
-        order_index: 0, planned_sets: 1, rep_range_min: 8, rep_range_max: 10, rest_seconds: 0, progression_increment_kg: 2.5, notes: '',
-      }],
-      workoutHistory: sessions, setHistory: sets, workoutScheduleOverrides: [],
+      workoutDays: [
+        {
+          ...flags,
+          id: dayId,
+          program_id: programId,
+          name: 'Push',
+          day_of_week: 3,
+          is_active: true,
+          focus: '',
+          notes: ''
+        }
+      ],
+      workoutExercises: [
+        {
+          ...flags,
+          id: slotId,
+          workout_day_id: dayId,
+          exercise_id: exerciseId,
+          fallback_exercise_id: fallbackId,
+          order_index: 0,
+          planned_sets: 1,
+          rep_range_min: 8,
+          rep_range_max: 10,
+          rest_seconds: 0,
+          progression_increment_kg: 2.5,
+          notes: ''
+        }
+      ],
+      workoutHistory: sessions,
+      setHistory: sets,
+      workoutScheduleOverrides: [],
       nutritionPlan: { setup: null, days: {}, portions: [] },
-      foods: [], mealTemplates: [], meals: [], mealItems: [], weightLogs: [], waterLogs: {},
-      activeSession: null, activeSets: [], restTimerActive: false, restTimerSeconds: 0, restTimerEndsAt: null,
-    },
+      foods: [],
+      mealTemplates: [],
+      meals: [],
+      mealItems: [],
+      weightLogs: [],
+      waterLogs: {},
+      activeSession: null,
+      activeSets: [],
+      restTimerActive: false,
+      restTimerSeconds: 0,
+      restTimerEndsAt: null
+    }
   };
 }
 
-test('trở lại bước xem và lưu khi mở lại một buổi đã kết thúc', async ({ page, context }) => {
+test('trở lại bước xem và lưu khi mở lại một buổi đã kết thúc', async ({
+  page,
+  context
+}) => {
   const api = await mockTracker(context, { initial: workoutFixture() });
   await page.clock.setFixedTime(fixedTime);
   await page.goto('/workout');
   await page.getByRole('button', { name: /Push/ }).click();
-  await page.getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Kết Thúc Tập' }).click();
-  await expect.poll(() => api.current()?.data.activeSession?.status).toBe('REVIEWING');
+  await expect
+    .poll(() => api.current()?.data.activeSession?.status)
+    .toBe('REVIEWING');
 
   await page.goto('/');
-  await page.getByRole('button', { name: /Tiếp tục buổi tập|Xem lại buổi tập/ }).first().click();
+  await page
+    .getByRole('button', { name: /Tiếp tục buổi tập|Xem lại buổi tập/ })
+    .first()
+    .click();
   const save = page.getByRole('button', { name: 'Lưu buổi tập' });
   await expect(save).toBeVisible();
-  await expect(page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' })).toBeHidden();
+  await expect(
+    page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' })
+  ).toBeHidden();
   await save.click();
   await expect(page.getByRole('button', { name: 'Xem Lịch Sử' })).toBeVisible();
-  await expect.poll(() => api.current()?.data.setHistory.at(-1)).toMatchObject({ weight: 50, reps: 8 });
+  await expect
+    .poll(() => api.current()?.data.setHistory.at(-1))
+    .toMatchObject({ weight: 50, reps: 8 });
 });
 
-test('nút tăng tạ giữ số thập phân và lịch sử đúng mức', async ({ page, context }) => {
+test('nút tăng tạ giữ số thập phân và lịch sử đúng mức', async ({
+  page,
+  context
+}) => {
   const api = await mockTracker(context, { initial: workoutFixture() });
   await page.clock.setFixedTime(fixedTime);
   await page.goto('/workout');
   await page.getByRole('button', { name: /Push/ }).click();
-  const weight = page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' });
+  const weight = page.getByRole('spinbutton', {
+    name: 'Khối lượng (kg) cho hiệp 1'
+  });
   await weight.fill('5.53');
   await page.getByRole('button', { name: 'Tăng tạ 2.5 kg' }).click();
   await expect(weight).toHaveValue('8.03');
@@ -97,20 +181,29 @@ test('nút tăng tạ giữ số thập phân và lịch sử đúng mức', asy
   await expect(page.getByText('8,03 kg · tốt nhất 8 rep')).toBeVisible();
 });
 
-test('cập nhật lịch sử từ Supabase khi đang sửa tạ', async ({ page, context }) => {
+test('cập nhật lịch sử từ Supabase khi đang sửa tạ', async ({
+  page,
+  context
+}) => {
   const api = await mockTracker(context, { initial: workoutFixture() });
   await page.clock.setFixedTime(fixedTime);
   await page.goto('/workout');
   await page.getByRole('button', { name: /Push/ }).click();
   await expect.poll(() => api.current()?.data.activeSets.length).toBe(1);
-  await expect(page.getByRole('status').filter({ hasText: 'Đã đồng bộ Supabase' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Đã đồng bộ Supabase' })
+  ).toBeVisible();
 
-  const weight = page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' });
+  const weight = page.getByRole('spinbutton', {
+    name: 'Khối lượng (kg) cho hiệp 1'
+  });
   await expect(page.getByText('Trước 50 kg × 8 rep')).toBeVisible();
   await weight.fill('');
   const remote = structuredClone(api.current()!);
-  remote.data.setHistory.find(set => set.session_id === 'history-8')!.reps = 9;
-  remote.data.setHistory.find(set => set.session_id === 'history-5')!.reps = 11;
+  remote.data.setHistory.find((set) => set.session_id === 'history-8')!.reps =
+    9;
+  remote.data.setHistory.find((set) => set.session_id === 'history-5')!.reps =
+    11;
   api.publish(remote);
   await page.clock.setFixedTime(new Date(fixedTime.getTime() + 31_000));
   await page.evaluate(() => {
@@ -125,23 +218,39 @@ test('cập nhật lịch sử từ Supabase khi đang sửa tạ', async ({ pag
   await expect(page.getByText('50 kg · tốt nhất 11 rep')).toBeVisible();
 });
 
-test('điền lại số buổi trước cho đúng hiệp và bài thay thế', async ({ page, context }) => {
+test('điền lại số buổi trước cho đúng hiệp và bài thay thế', async ({
+  page,
+  context
+}) => {
   const initial = workoutFixture();
-  initial.data.setHistory.find(set => set.exercise_id === fallbackId)!.weight = 0;
+  initial.data.setHistory.find(
+    (set) => set.exercise_id === fallbackId
+  )!.weight = 0;
   const api = await mockTracker(context, { initial });
   await page.setViewportSize({ width: 320, height: 844 });
   await page.clock.setFixedTime(fixedTime);
   await page.goto('/workout');
   await page.getByRole('button', { name: /Push/ }).click();
 
-  const weight = page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' });
-  const reps = page.getByRole('spinbutton', { name: 'Số lần (reps) cho hiệp 1' });
-  const reuse = page.getByRole('button', { name: /Dùng số buổi trước cho hiệp 1/ });
-  const complete = page.getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true });
+  const weight = page.getByRole('spinbutton', {
+    name: 'Khối lượng (kg) cho hiệp 1'
+  });
+  const reps = page.getByRole('spinbutton', {
+    name: 'Số lần (reps) cho hiệp 1'
+  });
+  const reuse = page.getByRole('button', {
+    name: /Dùng số buổi trước cho hiệp 1/
+  });
+  const complete = page.getByRole('button', {
+    name: 'Hoàn thành hiệp 1',
+    exact: true
+  });
 
   await weight.fill('');
   await reps.fill('1.5');
-  await expect(page.getByRole('alert').filter({ hasText: 'Giá trị này chưa được lưu' })).toBeVisible();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Giá trị này chưa được lưu' })
+  ).toBeVisible();
   await expect(complete).toBeDisabled();
   await expect(reuse).toContainText('Trước 50 kg × 8 rep');
   await reuse.click();
@@ -149,17 +258,23 @@ test('điền lại số buổi trước cho đúng hiệp và bài thay thế',
   await expect(reps).toHaveValue('8');
   await expect(page.getByText('50 kg · tốt nhất 10 rep')).toBeVisible();
   await expect(complete).toBeEnabled();
-  await expect(page.getByRole('alert').filter({ hasText: 'Giá trị này chưa được lưu' })).toHaveCount(0);
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Giá trị này chưa được lưu' })
+  ).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Thêm Hiệp' }).click();
-  await expect(page.getByRole('button', { name: /Dùng số buổi trước cho hiệp 2/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /Dùng số buổi trước cho hiệp 2/ })
+  ).toHaveCount(0);
   await page.getByRole('button', { name: /Máy bận\? Đổi sang/ }).click();
   await expect(reuse).toContainText('Trước 0 kg × 9 rep');
   await weight.fill('20');
   await reuse.click();
   await expect(weight).toHaveValue('0');
   await expect(reps).toHaveValue('9');
-  await expect.poll(() => api.current()?.data.activeSets[0]).toMatchObject({ weight: 0, reps: 9, status: 'PLANNED' });
+  await expect
+    .poll(() => api.current()?.data.activeSets[0])
+    .toMatchObject({ weight: 0, reps: 9, status: 'PLANNED' });
   await page.reload();
   await expect(weight).toHaveValue('0');
   await expect(reps).toHaveValue('9');
@@ -168,34 +283,63 @@ test('điền lại số buổi trước cho đúng hiệp và bài thay thế',
   await expect(page.getByText('Trước 0 kg × 9 rep')).toBeVisible();
 });
 
-test('chỉ hiệp dự kiến mới có thể dùng lại số buổi trước', async ({ page, context }) => {
+test('chỉ hiệp dự kiến mới có thể dùng lại số buổi trước', async ({
+  page,
+  context
+}) => {
   const initial = workoutFixture();
   initial.data.activeSession = {
-    id: 'in-progress', user_id: owner, workout_day_id: dayId, start_time: fixedTime.toISOString(),
-    status: 'IN_PROGRESS', total_volume: 0, loaded_planned_exercises: [slotId],
+    id: 'in-progress',
+    user_id: owner,
+    workout_day_id: dayId,
+    start_time: fixedTime.toISOString(),
+    status: 'IN_PROGRESS',
+    total_volume: 0,
+    loaded_planned_exercises: [slotId]
   };
-  initial.data.activeSets = [{
-    id: 'skipped', session_id: 'in-progress', workout_exercise_id: slotId,
-    set_number: 1, weight: 40, reps: 7, status: 'SKIPPED',
-  }];
+  initial.data.activeSets = [
+    {
+      id: 'skipped',
+      session_id: 'in-progress',
+      workout_exercise_id: slotId,
+      set_number: 1,
+      weight: 40,
+      reps: 7,
+      status: 'SKIPPED'
+    }
+  ];
   await mockTracker(context, { initial });
   await page.clock.setFixedTime(fixedTime);
   await page.goto('/workout');
 
   await expect(page.getByText('Trước 50 kg × 8 rep')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Dùng số buổi trước cho hiệp 1/ })).toHaveCount(0);
-  await expect(page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' })).toHaveValue('40');
+  await expect(
+    page.getByRole('button', { name: /Dùng số buổi trước cho hiệp 1/ })
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' })
+  ).toHaveValue('40');
 });
 
-test('sao chép một ngày sang giáo án khác rồi chỉnh bản sao', async ({ page, context }) => {
+test('sao chép một ngày sang giáo án khác rồi chỉnh bản sao', async ({
+  page,
+  context
+}) => {
   const initial = workoutFixture();
-  initial.data.programs.push({ ...initial.data.programs[0]!, id: 'target', name: 'Giáo án ở nhà' });
+  initial.data.programs.push({
+    ...initial.data.programs[0]!,
+    id: 'target',
+    name: 'Giáo án ở nhà'
+  });
   const api = await mockTracker(context, { initial });
   await page.setViewportSize({ width: 320, height: 844 });
   await page.clock.setFixedTime(fixedTime);
   await page.goto('/workout/program');
 
-  const copyDay = page.getByRole('button', { name: 'Sao chép ngày', exact: true });
+  const copyDay = page.getByRole('button', {
+    name: 'Sao chép ngày',
+    exact: true
+  });
   const viewedPlan = page.getByLabel('Giáo án của bạn');
   await copyDay.click();
   await expect(page.getByLabel('Giáo án đích')).toHaveValue(programId);
@@ -212,25 +356,41 @@ test('sao chép một ngày sang giáo án khác rồi chỉnh bản sao', async
   await expect(viewedPlan).toHaveValue('target');
   await expect(page.getByRole('heading', { name: 'Push ở nhà' })).toBeVisible();
   await expect(page.getByText('Thứ sáu', { exact: true })).toBeVisible();
-  await expect(page.getByText('Đẩy ngực trên với máy Smith', { exact: true })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(
+    page.getByText('Đẩy ngực trên với máy Smith', { exact: true })
+  ).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(320);
 
   await page.getByRole('button', { name: 'Sửa ngày', exact: true }).click();
   await page.getByLabel('Tên ngày tập').fill('Push ở nhà buổi sáng');
   await page.getByRole('button', { name: 'Lưu ngày tập' }).click();
-  await expect.poll(() => api.current()?.data.workoutDays.find(day => day.program_id === 'target'))
+  await expect
+    .poll(() =>
+      api.current()?.data.workoutDays.find((day) => day.program_id === 'target')
+    )
     .toMatchObject({ name: 'Push ở nhà buổi sáng', day_of_week: 5 });
-  expect(api.current()?.data.workoutDays.find(day => day.id === dayId)).toMatchObject({ name: 'Push', day_of_week: 3 });
+  expect(
+    api.current()?.data.workoutDays.find((day) => day.id === dayId)
+  ).toMatchObject({ name: 'Push', day_of_week: 3 });
   expect(api.current()?.data.activeProgramId).toBe(programId);
 
   await page.reload();
   await viewedPlan.selectOption('target');
-  await expect(page.getByRole('heading', { name: 'Push ở nhà buổi sáng' })).toBeVisible();
-  await expect(page.getByText('Đẩy ngực trên với máy Smith', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Push ở nhà buổi sáng' })
+  ).toBeVisible();
+  await expect(
+    page.getByText('Đẩy ngực trên với máy Smith', { exact: true })
+  ).toBeVisible();
 });
 
 for (const width of [390, 320, 1280]) {
-  test(`xem lịch sử theo mức tạ, đổi bài và lưu hiệp ở ${width}px`, async ({ page, context }) => {
+  test(`xem lịch sử theo mức tạ, đổi bài và lưu hiệp ở ${width}px`, async ({
+    page,
+    context
+  }) => {
     const api = await mockTracker(context, { initial: workoutFixture() });
     await page.setViewportSize({ width, height: 844 });
     await page.clock.setFixedTime(fixedTime);
@@ -239,12 +399,24 @@ for (const width of [390, 320, 1280]) {
     await expect(start).toBeVisible();
     await start.click();
 
-    const weight = page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' });
-    const reps = page.getByRole('spinbutton', { name: 'Số lần (reps) cho hiệp 1' });
+    const weight = page.getByRole('spinbutton', {
+      name: 'Khối lượng (kg) cho hiệp 1'
+    });
+    const reps = page.getByRole('spinbutton', {
+      name: 'Số lần (reps) cho hiệp 1'
+    });
     const apply = page.getByRole('button', { name: 'Áp dụng gợi ý' });
-    const complete = page.getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true });
-    const changeExercise = page.getByRole('button', { name: /Máy bận\? Đổi sang/ });
-    const noOverflow = () => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const complete = page.getByRole('button', {
+      name: 'Hoàn thành hiệp 1',
+      exact: true
+    });
+    const changeExercise = page.getByRole('button', {
+      name: /Máy bận\? Đổi sang/
+    });
+    const noOverflow = () =>
+      expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(width);
     await expect(page.getByText('Trước 50 kg × 8 rep')).toBeVisible();
     await expect(page.getByText('50 kg · tốt nhất 10 rep')).toBeVisible();
     await expect(weight).toHaveValue('50');
@@ -252,7 +424,9 @@ for (const width of [390, 320, 1280]) {
     await expect(apply).toBeVisible();
 
     await page.getByRole('button', { name: 'Thêm Hiệp' }).click();
-    await page.getByRole('button', { name: 'Hoàn thành hiệp 2', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Hoàn thành hiệp 2', exact: true })
+      .click();
     await expect(apply).toBeHidden();
     await expect(changeExercise).toBeHidden();
     await page.getByRole('button', { name: 'Bỏ hoàn thành hiệp 2' }).click();
@@ -276,7 +450,9 @@ for (const width of [390, 320, 1280]) {
     await noOverflow();
 
     await changeExercise.click();
-    await expect(page.getByRole('heading', { name: fallbackName })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: fallbackName })
+    ).toBeVisible();
     await expect(page.getByText('Trước 35 kg × 9 rep')).toBeVisible();
     await expect(weight).toHaveValue('35');
     await expect(reps).toHaveValue('9');
@@ -290,14 +466,24 @@ for (const width of [390, 320, 1280]) {
     await page.getByRole('button', { name: 'Kết Thúc Tập' }).click();
     await page.getByRole('button', { name: 'Kết thúc', exact: true }).click();
     await page.getByRole('button', { name: 'Lưu buổi tập' }).click();
-    await expect.poll(() => api.current()?.data.setHistory.at(-1)).toMatchObject({
-      exercise_id: fallbackId, weight: 37.5, reps: 8, status: 'COMPLETED',
-    });
+    await expect
+      .poll(() => api.current()?.data.setHistory.at(-1))
+      .toMatchObject({
+        exercise_id: fallbackId,
+        weight: 37.5,
+        reps: 8,
+        status: 'COMPLETED'
+      });
     await page.getByRole('button', { name: 'Xem Lịch Sử' }).click();
     await expect(page).toHaveURL(/\/history$/);
     await page.reload();
-    await page.getByRole('button', { name: /Xem Chi Tiết/ }).first().click();
-    await expect(page.getByRole('heading', { name: fallbackName })).toBeVisible();
+    await page
+      .getByRole('button', { name: /Xem Chi Tiết/ })
+      .first()
+      .click();
+    await expect(
+      page.getByRole('heading', { name: fallbackName })
+    ).toBeVisible();
     await expect(page.getByText(/37[.,]5/).first()).toBeVisible();
     await expect(page.getByText('8', { exact: true }).first()).toBeVisible();
   });

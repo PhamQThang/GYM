@@ -1,4 +1,8 @@
-import type { WorkoutExercise, WorkoutSession, WorkoutSet } from '../../tracker/model/types';
+import type {
+  WorkoutExercise,
+  WorkoutSession,
+  WorkoutSet
+} from '../../tracker/model/types';
 import { getWorkoutSetExerciseId } from './workout-plans';
 
 function* completedSetsOfExercise(
@@ -6,16 +10,29 @@ function* completedSetsOfExercise(
   owner: string,
   sessions: WorkoutSession[],
   sets: WorkoutSet[],
-  exercises: WorkoutExercise[],
+  exercises: WorkoutExercise[]
 ) {
-  const completed = new Map(sessions
-    .filter(session => session.user_id === owner && session.status === 'COMPLETED')
-    .map(session => [session.id, session]));
-  const slots = new Map(exercises.map(exercise => [exercise.id, exercise.exercise_id]));
+  const completed = new Map(
+    sessions
+      .filter(
+        (session) => session.user_id === owner && session.status === 'COMPLETED'
+      )
+      .map((session) => [session.id, session])
+  );
+  const slots = new Map(
+    exercises.map((exercise) => [exercise.id, exercise.exercise_id])
+  );
   for (const set of sets) {
     const session = completed.get(set.session_id);
-    if (session && set.status === 'COMPLETED'
-      && getWorkoutSetExerciseId(set, session, slots.get(set.workout_exercise_id)) === exerciseId) {
+    if (
+      session &&
+      set.status === 'COMPLETED' &&
+      getWorkoutSetExerciseId(
+        set,
+        session,
+        slots.get(set.workout_exercise_id)
+      ) === exerciseId
+    ) {
       yield set;
     }
   }
@@ -27,21 +44,32 @@ export function findLastSessionSets(
   sessions: WorkoutSession[],
   sets: WorkoutSet[],
   exercises: WorkoutExercise[],
-  preferredSlotId?: string,
+  preferredSlotId?: string
 ) {
   const setsBySession = new Map<string, WorkoutSet[]>();
-  for (const set of completedSetsOfExercise(exerciseId, owner, sessions, sets, exercises)) {
+  for (const set of completedSetsOfExercise(
+    exerciseId,
+    owner,
+    sessions,
+    sets,
+    exercises
+  )) {
     const sessionSets = setsBySession.get(set.session_id);
     if (sessionSets) sessionSets.push(set);
     else setsBySession.set(set.session_id, [set]);
   }
-  const latest = sessions.filter(session => setsBySession.has(session.id)).reverse()
+  const latest = sessions
+    .filter((session) => setsBySession.has(session.id))
+    .reverse()
     .sort((a, b) => Date.parse(b.start_time) - Date.parse(a.start_time))[0];
   if (!latest) return [];
 
   const sessionSets = setsBySession.get(latest.id)!;
-  const slot = sessionSets.find(set => set.workout_exercise_id === preferredSlotId) ?? sessionSets[0]!;
-  return sessionSets.filter(set => set.workout_exercise_id === slot.workout_exercise_id)
+  const slot =
+    sessionSets.find((set) => set.workout_exercise_id === preferredSlotId) ??
+    sessionSets[0]!;
+  return sessionSets
+    .filter((set) => set.workout_exercise_id === slot.workout_exercise_id)
     .sort((a, b) => a.set_number - b.set_number);
 }
 
@@ -50,11 +78,17 @@ export function getBestRepsByWeight(
   owner: string,
   sessions: WorkoutSession[],
   sets: WorkoutSet[],
-  exercises: WorkoutExercise[],
+  exercises: WorkoutExercise[]
 ) {
   const best = new Map<number, number>();
 
-  for (const set of completedSetsOfExercise(exerciseId, owner, sessions, sets, exercises)) {
+  for (const set of completedSetsOfExercise(
+    exerciseId,
+    owner,
+    sessions,
+    sets,
+    exercises
+  )) {
     best.set(set.weight, Math.max(best.get(set.weight) ?? 0, set.reps));
   }
 

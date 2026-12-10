@@ -7,5 +7,15 @@ export default function TrackerHistory() {
   const workoutDays = useTrackerStore((state) => state.workoutDays);
   const workoutExercises = useTrackerStore((state) => state.workoutExercises);
   const exercises = useTrackerStore((state) => state.exercises);
-  return <WorkoutHistory {...{ workoutHistory, setHistory, workoutDays, workoutExercises, exercises }} />;
+  return (
+    <WorkoutHistory
+      {...{
+        workoutHistory,
+        setHistory,
+        workoutDays,
+        workoutExercises,
+        exercises
+      }}
+    />
+  );
 }

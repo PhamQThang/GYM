@@ -5,7 +5,18 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 
 export default tseslint.config(
   {
-    ignores: ['node_modules', 'dist', 'build_output', '.vercel', 'test-results', 'playwright-report', 'test.ts', '*.cjs', '*.js', 'scripts/gen-db-types.mjs']
+    ignores: [
+      'node_modules',
+      'dist',
+      'build_output',
+      '.vercel',
+      'test-results',
+      'playwright-report',
+      'test.ts',
+      '*.cjs',
+      '*.js',
+      'scripts/gen-db-types.mjs'
+    ]
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
@@ -13,14 +24,14 @@ export default tseslint.config(
     files: ['**/*.{ts,tsx,js,jsx}'],
     plugins: {
       'react-hooks': reactHooks,
-      'react-refresh': reactRefresh,
+      'react-refresh': reactRefresh
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': [
         'warn',
-        { allowConstantExport: true },
-      ],
-    },
-  },
+        { allowConstantExport: true }
+      ]
+    }
+  }
 );

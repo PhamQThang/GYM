@@ -1,4 +1,4 @@
-﻿# Start a separate, unlinked Supabase stack for auth development. Requires Docker.
+# Start a separate, unlinked Supabase stack for auth development. Requires Docker.
 param([switch]$SmokeTest, [ValidateRange(1024, 65535)][int]$Port = 3000)
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent

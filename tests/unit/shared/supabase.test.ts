@@ -10,7 +10,9 @@ describe('Supabase client environment', () => {
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'test-anon-key');
     vi.resetModules();
 
-    await expect(import('@/src/shared/api/supabase')).rejects.toThrow('VITE_SUPABASE_URL');
+    await expect(import('@/src/shared/api/supabase')).rejects.toThrow(
+      'VITE_SUPABASE_URL'
+    );
   });
 
   it('throws when VITE_SUPABASE_ANON_KEY is missing', async () => {
@@ -19,7 +21,9 @@ describe('Supabase client environment', () => {
     vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', '');
     vi.resetModules();
 
-    await expect(import('@/src/shared/api/supabase')).rejects.toThrow('VITE_SUPABASE_ANON_KEY');
+    await expect(import('@/src/shared/api/supabase')).rejects.toThrow(
+      'VITE_SUPABASE_ANON_KEY'
+    );
   });
 
   it('accepts the Supabase publishable key name', async () => {
@@ -28,6 +32,8 @@ describe('Supabase client environment', () => {
     vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'test-publishable-key');
     vi.resetModules();
 
-    await expect(import('@/src/shared/api/supabase')).resolves.toHaveProperty('supabase');
+    await expect(import('@/src/shared/api/supabase')).resolves.toHaveProperty(
+      'supabase'
+    );
   });
 });

@@ -1,7 +1,10 @@
 import { mutationOptions, queryOptions } from '@tanstack/react-query';
 import type { PersistedAppData } from '../model/tracker-store';
 import {
-  openPersonalTracker, readPersonalTrackerBackup, savePersonalTracker, type PersonalTrackerBackup,
+  openPersonalTracker,
+  readPersonalTrackerBackup,
+  savePersonalTracker,
+  type PersonalTrackerBackup
 } from './personal-tracker';
 
 export type TrackerSnapshot = { revision: number; data: PersistedAppData };
@@ -16,8 +19,11 @@ export function trackerQuery(owner: string, name: string) {
       const { supabase } = await import('../../../shared/api/supabase');
       const row = await openPersonalTracker(supabase, owner, name, signal);
       if (!row) throw new Error('Không mở được dữ liệu Supabase.');
-      return { revision: row.revision, data: readPersonalTrackerBackup(row.payload, owner) };
-    },
+      return {
+        revision: row.revision,
+        data: readPersonalTrackerBackup(row.payload, owner)
+      };
+    }
   });
 }
 
@@ -34,11 +40,21 @@ export function trackerMutation(owner: string) {
     retry: false,
     // The editor keeps its own draft and retries it when the connection returns.
     networkMode: 'always',
-    mutationFn: async ({ backup, revision, signal }: TrackerWrite): Promise<TrackerSnapshot> => {
+    mutationFn: async ({
+      backup,
+      revision,
+      signal
+    }: TrackerWrite): Promise<TrackerSnapshot> => {
       const { supabase } = await import('../../../shared/api/supabase');
       signal.throwIfAborted();
-      const nextRevision = await savePersonalTracker(supabase, owner, backup, revision, signal);
+      const nextRevision = await savePersonalTracker(
+        supabase,
+        owner,
+        backup,
+        revision,
+        signal
+      );
       return { revision: nextRevision, data: backup.data };
-    },
+    }
   });
 }

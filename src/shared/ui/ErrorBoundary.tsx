@@ -32,9 +32,12 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mb-4">
               <AlertTriangle className="w-8 h-8 text-red-500" />
             </div>
-            <h1 className="text-xl font-bold mb-2">Đã xảy ra lỗi không mong muốn</h1>
+            <h1 className="text-xl font-bold mb-2">
+              Đã xảy ra lỗi không mong muốn
+            </h1>
             <p className="text-[var(--color-text-muted)] text-sm mb-6">
-              Ứng dụng gặp sự cố. Vui lòng tải lại trang hoặc liên hệ hỗ trợ nếu lỗi vẫn tiếp diễn.
+              Ứng dụng gặp sự cố. Vui lòng tải lại trang hoặc liên hệ hỗ trợ nếu
+              lỗi vẫn tiếp diễn.
             </p>
             <button
               onClick={() => window.location.reload()}

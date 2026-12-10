@@ -4,32 +4,65 @@ import { AuthController } from '@/src/features/auth/auth-controller';
 import type { AuthService, ClientLink } from '@/src/features/auth/auth-types';
 
 function session(id: string): Session {
-  return { access_token: `test-${id}`, refresh_token: 'test-refresh', token_type: 'bearer', expires_in: 3600,
-    user: { id, aud: 'authenticated', app_metadata: {}, user_metadata: { role: 'pt' }, created_at: '2026-11-26T00:00:00Z' } };
+  return {
+    access_token: `test-${id}`,
+    refresh_token: 'test-refresh',
+    token_type: 'bearer',
+    expires_in: 3600,
+    user: {
+      id,
+      aud: 'authenticated',
+      app_metadata: {},
+      user_metadata: { role: 'pt' },
+      created_at: '2026-11-26T00:00:00Z'
+    }
+  };
 }
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
-  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
   return { promise, resolve, reject };
 }
 function fixture(initialSession: Session | null = null) {
-  let callback: ((event: AuthChangeEvent, session: Session | null) => void) | null = null;
+  let callback:
+    ((event: AuthChangeEvent, session: Session | null) => void) | null = null;
   const unsubscribe = vi.fn();
   const service: AuthService = {
     getSession: vi.fn(async () => initialSession),
-    subscribe: vi.fn(listener => { callback = listener; return unsubscribe; }),
-    loadIdentity: vi.fn<AuthService['loadIdentity']>(async userId => ({ profile: { id: userId, role: 'pt', full_name: 'PT' }, client: null })),
+    subscribe: vi.fn((listener) => {
+      callback = listener;
+      return unsubscribe;
+    }),
+    loadIdentity: vi.fn<AuthService['loadIdentity']>(async (userId) => ({
+      profile: { id: userId, role: 'pt', full_name: 'PT' },
+      client: null
+    })),
     signIn: vi.fn(async () => session('A')),
     signInWithGoogle: vi.fn(async () => {}),
-    signOut: vi.fn(async () => { callback?.('SIGNED_OUT', null); }),
-    requestPasswordReset: vi.fn(async () => {}), updatePassword: vi.fn(async () => {}),
+    signOut: vi.fn(async () => {
+      callback?.('SIGNED_OUT', null);
+    }),
+    requestPasswordReset: vi.fn(async () => {}),
+    updatePassword: vi.fn(async () => {})
   };
   const load = vi.fn(async () => service);
   const controller = new AuthController(load);
-  return { controller, service, load, unsubscribe, emit: (event: AuthChangeEvent, value: Session | null) => callback?.(event, value) };
+  return {
+    controller,
+    service,
+    load,
+    unsubscribe,
+    emit: (event: AuthChangeEvent, value: Session | null) =>
+      callback?.(event, value)
+  };
 }
-async function settle() { await vi.runAllTimersAsync(); }
+async function settle() {
+  await vi.runAllTimersAsync();
+}
 
 describe('auth lifecycle and isolation', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -39,24 +72,48 @@ describe('auth lifecycle and isolation', () => {
     const f = fixture(session('A'));
     f.controller.start();
     await settle();
-    expect(f.controller.getSnapshot()).toMatchObject({ status: 'ready', profile: { role: 'pt' } });
-    vi.mocked(f.service.loadIdentity).mockResolvedValue({ profile: { id: 'A', role: 'client', full_name: 'Client' }, client: null });
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'ready',
+      profile: { role: 'pt' }
+    });
+    vi.mocked(f.service.loadIdentity).mockResolvedValue({
+      profile: { id: 'A', role: 'client', full_name: 'Client' },
+      client: null
+    });
     f.emit('TOKEN_REFRESHED', session('A'));
     await settle();
-    expect(f.controller.getSnapshot()).toMatchObject({ status: 'unlinked', profile: { role: 'client' } });
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'unlinked',
+      profile: { role: 'client' }
+    });
   });
 
   it('distinguishes missing profile, missing client, and disabled linked client', async () => {
     const f = fixture(session('A'));
-    vi.mocked(f.service.loadIdentity).mockResolvedValue({ profile: null, client: null });
+    vi.mocked(f.service.loadIdentity).mockResolvedValue({
+      profile: null,
+      client: null
+    });
     f.controller.start();
     await settle();
     expect(f.controller.getSnapshot().status).toBe('unlinked');
-    const client: ClientLink = { id: 'client-A', user_id: 'A', pt_id: 'pt', status: 'paused', archived_at: null };
-    vi.mocked(f.service.loadIdentity).mockResolvedValue({ profile: { id: 'A', role: 'client', full_name: 'Client' }, client });
+    const client: ClientLink = {
+      id: 'client-A',
+      user_id: 'A',
+      pt_id: 'pt',
+      status: 'paused',
+      archived_at: null
+    };
+    vi.mocked(f.service.loadIdentity).mockResolvedValue({
+      profile: { id: 'A', role: 'client', full_name: 'Client' },
+      client
+    });
     f.emit('SIGNED_IN', session('A'));
     await settle();
-    expect(f.controller.getSnapshot()).toMatchObject({ status: 'disabled', profile: { role: 'client' } });
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'disabled',
+      profile: { role: 'client' }
+    });
   });
 
   it('defers SDK profile calls until the auth callback has returned', async () => {
@@ -96,10 +153,14 @@ describe('auth lifecycle and isolation', () => {
   });
 
   it('aborts and ignores late profile A when account B signs in', async () => {
-    const profileA = deferred<Awaited<ReturnType<AuthService['loadIdentity']>>>();
+    const profileA =
+      deferred<Awaited<ReturnType<AuthService['loadIdentity']>>>();
     const f = fixture(session('A'));
-    vi.mocked(f.service.loadIdentity).mockImplementation(async id => id === 'A' ? profileA.promise
-      : { profile: { id, role: 'pt', full_name: 'B' }, client: null });
+    vi.mocked(f.service.loadIdentity).mockImplementation(async (id) =>
+      id === 'A'
+        ? profileA.promise
+        : { profile: { id, role: 'pt', full_name: 'B' }, client: null }
+    );
     f.controller.start();
     await settle();
     const signal = vi.mocked(f.service.loadIdentity).mock.calls[0]![1];
@@ -107,21 +168,32 @@ describe('auth lifecycle and isolation', () => {
     expect(signal.aborted).toBe(true);
     expect(f.controller.getSnapshot().profile).toBeNull();
     await settle();
-    profileA.resolve({ profile: { id: 'A', role: 'pt', full_name: 'A' }, client: null });
+    profileA.resolve({
+      profile: { id: 'A', role: 'pt', full_name: 'A' },
+      client: null
+    });
     await settle();
     expect(f.controller.getSnapshot().profile?.id).toBe('B');
   });
 
   it('clears identity before logout and never restores a late profile', async () => {
-    const pending = deferred<Awaited<ReturnType<AuthService['loadIdentity']>>>();
+    const pending =
+      deferred<Awaited<ReturnType<AuthService['loadIdentity']>>>();
     const f = fixture(session('A'));
     vi.mocked(f.service.loadIdentity).mockReturnValue(pending.promise);
     f.controller.start();
     await settle();
     const out = f.controller.signOut();
-    expect(f.controller.getSnapshot()).toMatchObject({ status: 'signedOut', session: null, profile: null });
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'signedOut',
+      session: null,
+      profile: null
+    });
     await out;
-    pending.resolve({ profile: { id: 'A', role: 'pt', full_name: 'A' }, client: null });
+    pending.resolve({
+      profile: { id: 'A', role: 'pt', full_name: 'A' },
+      client: null
+    });
     await settle();
     expect(f.controller.getSnapshot().status).toBe('signedOut');
   });
@@ -130,11 +202,18 @@ describe('auth lifecycle and isolation', () => {
     const f = fixture(session('A'));
     f.controller.start();
     await settle();
-    vi.mocked(f.service.signOut).mockRejectedValue(new Error('network logout failed'));
+    vi.mocked(f.service.signOut).mockRejectedValue(
+      new Error('network logout failed')
+    );
     await expect(f.controller.signOut()).rejects.toThrow('network');
     f.emit('TOKEN_REFRESHED', session('A'));
     await settle();
-    expect(f.controller.getSnapshot()).toMatchObject({ status: 'error', session: null, profile: null, error: 'network logout failed' });
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'error',
+      session: null,
+      profile: null,
+      error: 'network logout failed'
+    });
   });
 
   it('unsubscribes and does not publish identity after disposal or duplicate StrictMode mount', async () => {
@@ -164,7 +243,9 @@ describe('auth lifecycle and isolation', () => {
     await f.controller.updatePassword('new-password');
     expect(f.service.updatePassword).toHaveBeenCalledWith('new-password');
     expect(f.controller.getSnapshot().status).toBe('signedOut');
-    await expect(f.controller.updatePassword('again')).rejects.toThrow('liên kết');
+    await expect(f.controller.updatePassword('again')).rejects.toThrow(
+      'liên kết'
+    );
   });
 
   it('does not turn a profile network failure into a mock user or linked account', async () => {
@@ -172,15 +253,25 @@ describe('auth lifecycle and isolation', () => {
     vi.mocked(f.service.loadIdentity).mockRejectedValue(new Error('offline'));
     f.controller.start();
     await settle();
-    expect(f.controller.getSnapshot()).toMatchObject({ status: 'error', error: 'offline', profile: null });
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'error',
+      error: 'offline',
+      profile: null
+    });
   });
 
   it('rejects mismatched profile identity', async () => {
     const f = fixture(session('A'));
-    vi.mocked(f.service.loadIdentity).mockResolvedValue({ profile: { id: 'B', role: 'pt', full_name: 'B' }, client: null });
+    vi.mocked(f.service.loadIdentity).mockResolvedValue({
+      profile: { id: 'B', role: 'pt', full_name: 'B' },
+      client: null
+    });
     f.controller.start();
     await settle();
-    expect(f.controller.getSnapshot()).toMatchObject({ status: 'error', profile: null });
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'error',
+      profile: null
+    });
   });
 
   it('does not restore a sign-in response that arrives after logout', async () => {
@@ -196,7 +287,11 @@ describe('auth lifecycle and isolation', () => {
     await login;
     f.emit('TOKEN_REFRESHED', session('A'));
     await settle();
-    expect(f.controller.getSnapshot()).toMatchObject({ status: 'signedOut', session: null, profile: null });
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'signedOut',
+      session: null,
+      profile: null
+    });
   });
 
   it('does not let a late logout error clear a new login', async () => {
@@ -212,7 +307,10 @@ describe('auth lifecycle and isolation', () => {
     await settle();
     pending.reject(new Error('old logout error'));
     await logout;
-    expect(f.controller.getSnapshot()).toMatchObject({ status: 'ready', profile: { id: 'B' } });
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'ready',
+      profile: { id: 'B' }
+    });
   });
 
   it('keeps recovery state for retry when updating the password fails', async () => {
@@ -220,8 +318,12 @@ describe('auth lifecycle and isolation', () => {
     f.controller.start();
     await settle();
     f.emit('PASSWORD_RECOVERY', session('A'));
-    vi.mocked(f.service.updatePassword).mockRejectedValue(new Error('password rejected'));
-    await expect(f.controller.updatePassword('weak')).rejects.toThrow('password rejected');
+    vi.mocked(f.service.updatePassword).mockRejectedValue(
+      new Error('password rejected')
+    );
+    await expect(f.controller.updatePassword('weak')).rejects.toThrow(
+      'password rejected'
+    );
     expect(f.controller.getSnapshot().status).toBe('recovery');
     expect(f.service.signOut).not.toHaveBeenCalled();
   });
