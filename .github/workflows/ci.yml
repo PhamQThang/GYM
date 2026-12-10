@@ -68,3 +68,5 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/010_food_catalog_macros.sql -f tests/database/010_food_catalog_macros.sql
       - name: Verify tracker backup upgrade for meal prep
         run: psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/011_personal_tracker_backup_v2.sql -f tests/database/011_personal_tracker_backup_v2.sql
+      - name: Verify compact tracker backups
+        run: psql -X -v ON_ERROR_STOP=1 -d gym_clean -f supabase/012_personal_tracker_compact_catalog.sql -f tests/database/012_personal_tracker_compact_catalog.sql

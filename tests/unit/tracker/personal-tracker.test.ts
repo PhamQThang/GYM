@@ -66,10 +66,18 @@ it('initializes a blank tracker with the catalog when the verified owner has no 
   expect(String(fetch.mock.calls[0]?.[0])).toContain('owner_id=eq.' + owner);
   const inserted = fetch.mock.calls[1]?.[1];
   expect(inserted?.method).toBe('POST');
-  expect(JSON.parse(String(inserted?.body))).toMatchObject({
+  const insertedBody = JSON.parse(String(inserted?.body)) as {
+    payload: unknown;
+  };
+  expect(insertedBody).toMatchObject({
     owner_id: owner,
-    payload: opened?.payload
+    payload: { schema_version: 3, catalog: 'compact', data: { exercises: [] } }
   });
+  const { payload } = insertedBody;
+  expect(readPersonalTrackerBackup(payload, owner)).toEqual(data);
+  expect(new TextEncoder().encode(JSON.stringify(payload)).length).toBeLessThan(
+    10_000
+  );
 });
 
 it('opens an existing account without creating or overwriting data', async () => {
@@ -131,6 +139,15 @@ it('creates and updates the same personal tracker with a scoped revision', async
   const updateUrl = new URL(String(fetch.mock.calls[2]?.[0]));
   expect(updateUrl.searchParams.get('owner_id')).toBe('eq.' + owner);
   expect(updateUrl.searchParams.get('revision')).toBe('eq.1');
+  const updated = JSON.parse(String(fetch.mock.calls[2]?.[1]?.body)) as {
+    payload: unknown;
+  };
+  expect(updated.payload).toMatchObject({
+    schema_version: 3,
+    catalog: 'compact',
+    data: { exercises: [], user: { current_weight: 72 } }
+  });
+  expect(readPersonalTrackerBackup(updated.payload, owner)).toEqual(data);
 });
 
 it('does not overwrite a newer revision of the personal tracker', async () => {

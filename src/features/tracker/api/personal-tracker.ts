@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '../../../shared/api/database.types';
 import {
   assignTrackerOwner,
+  compactBackupPayload,
   createBackupPayload,
   validateImportPayload
 } from '../model/data-management';
@@ -117,7 +118,9 @@ export async function savePersonalTracker(
   revision: number | null,
   signal?: AbortSignal
 ) {
-  const payload = JSON.parse(JSON.stringify(backup)) as Json;
+  const payload = JSON.parse(
+    JSON.stringify(compactBackupPayload(backup))
+  ) as Json;
   const request =
     revision === null
       ? api.from('personal_tracker_states').insert({ owner_id: owner, payload })

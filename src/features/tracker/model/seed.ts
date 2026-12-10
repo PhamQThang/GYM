@@ -12,6 +12,8 @@ import {
 import { SEED_EXERCISE_NAMES } from '../../workout/model/exercise-names';
 import importedExercises from '../../workout/data/free-exercise-db.json';
 
+// Keep every seed ID available so compact tracker backups can restore these rows.
+
 // ==========================================
 // SEEDED EXERCISES
 // ==========================================

@@ -1,3 +1,4 @@
+import { replaceEqualDeep } from '@tanstack/react-query';
 import {
   useTrackerStore,
   PERSISTED_DATA_KEYS,
@@ -397,14 +398,100 @@ const collectionSchemas = {
   weightLogs: schema({ id, user_id: id, date, weight: number }),
   activeSets: setSchema
 };
-const seedCatalogs: Record<string, { id: string }[]> = {
-  exercises: EXERCISE_CATALOG,
-  programs: [SEED_PROGRAM],
-  workoutDays: SEED_WORKOUT_DAYS,
-  workoutExercises: SEED_WORKOUT_EXERCISES,
-  foods: SEED_FOODS,
-  mealTemplates: SEED_MEAL_TEMPLATES
-};
+type CatalogRow = { id: string; is_system?: boolean; is_modified?: boolean };
+
+function seedCatalogs(owner: string) {
+  return {
+    exercises: EXERCISE_CATALOG,
+    programs: [SEED_PROGRAM],
+    workoutDays: SEED_WORKOUT_DAYS,
+    workoutExercises: SEED_WORKOUT_EXERCISES,
+    foods: SEED_FOODS,
+    mealTemplates: SEED_MEAL_TEMPLATES.map((template) => ({
+      ...template,
+      user_id: owner
+    }))
+  };
+}
+
+type SeedCatalogKey = keyof ReturnType<typeof seedCatalogs>;
+
+export function compactBackupPayload(
+  backup: ReturnType<typeof createBackupPayload>
+) {
+  const data = backup.data;
+  const catalogs = seedCatalogs(data.user.id);
+  const catalogOrder: Partial<Record<SeedCatalogKey, string[]>> = {};
+
+  function compact<T extends CatalogRow>(key: SeedCatalogKey, rows: T[]) {
+    const seeds = new Map<string, CatalogRow>(
+      catalogs[key].map((seed) => [seed.id, seed])
+    );
+    const ids = rows.map((row) => row.id);
+    const defaultOrder = [
+      ...seeds.keys(),
+      ...ids.filter((id) => !seeds.has(id))
+    ];
+    // Only record IDs when default hydration would add or reorder rows.
+    if (
+      ids.length !== defaultOrder.length ||
+      ids.some((id, index) => id !== defaultOrder[index])
+    )
+      catalogOrder[key] = ids;
+
+    return rows.filter((row) => {
+      if (row.is_system !== true || row.is_modified !== false) return true;
+      const seed = seeds.get(row.id);
+      return !seed || replaceEqualDeep(seed, row) !== seed;
+    });
+  }
+
+  const compactData = {
+    ...data,
+    exercises: compact('exercises', data.exercises),
+    programs: compact('programs', data.programs),
+    workoutDays: compact('workoutDays', data.workoutDays),
+    workoutExercises: compact('workoutExercises', data.workoutExercises),
+    foods: compact('foods', data.foods),
+    mealTemplates: compact('mealTemplates', data.mealTemplates)
+  };
+  return {
+    ...backup,
+    schema_version: 3 as const,
+    catalog: 'compact' as const,
+    ...(Object.keys(catalogOrder).length > 0 && { catalogOrder }),
+    data: compactData
+  };
+}
+
+function restoreCompactCatalog(
+  rows: JsonObject[],
+  seeds: CatalogRow[],
+  storedOrder: unknown,
+  path: string
+) {
+  const byId = new Map<string, JsonObject>();
+  rows.forEach((row, index) => {
+    const rowId = id(row.id, `${path}[${index}].id`) as string;
+    if (byId.has(rowId)) fail(`${path}: ID trùng`);
+    byId.set(rowId, row);
+  });
+
+  const seedById = new Map(seeds.map((seed) => [seed.id, seed]));
+  const orderPath = `catalogOrder.${path}`;
+  const order =
+    storedOrder === undefined
+      ? [...seedById.keys()]
+      : (list(storedOrder, id, orderPath) as string[]);
+  if (new Set(order).size !== order.length) fail(`${orderPath}: ID trùng`);
+  const restored = order.map((rowId) => {
+    const row = byId.get(rowId) ?? seedById.get(rowId);
+    byId.delete(rowId);
+    return row ?? fail(orderPath);
+  });
+  return [...restored, ...byId.values()];
+}
+
 function collection(value: unknown, rule: Rule, path: string): JsonObject[] {
   if (!Array.isArray(value)) fail(path);
   const ids = new Set<unknown>();
@@ -460,29 +547,39 @@ export function assignTrackerOwner(
 export function validateImportPayload(jsonText: string): ImportResult {
   try {
     const raw = object(JSON.parse(jsonText) as unknown, 'tệp JSON');
+    const isCompact = raw.schema_version === 3;
     if (
       raw.app !== APP_IDENTIFIER ||
-      (raw.schema_version !== 1 && raw.schema_version !== 2)
+      (raw.schema_version !== 1 && raw.schema_version !== 2 && !isCompact)
     )
       fail('ứng dụng hoặc phiên bản');
+    if (isCompact && raw.catalog !== 'compact') fail('catalog');
     if (raw.exported_at !== undefined)
       timestamp(raw.exported_at, 'exported_at');
     const input = object(raw.data, 'data');
     const warnings: string[] = [];
-    const missingFoods = input.foods === undefined;
-    const data: JsonObject = { user: userSchema(input.user, 'user') };
+    const missingFoods = !isCompact && input.foods === undefined;
+    const user = userSchema(input.user, 'user') as PersistedAppData['user'];
+    const catalogs: Partial<Record<string, CatalogRow[]>> = seedCatalogs(
+      user.id
+    );
+    const catalogOrder =
+      isCompact && raw.catalogOrder !== undefined
+        ? object(raw.catalogOrder, 'catalogOrder')
+        : undefined;
+    const data: JsonObject = { user };
     data.nutritionPlan =
-      raw.schema_version === 2
-        ? nutritionPlanSchema(input.nutritionPlan, 'nutritionPlan')
-        : emptyNutritionPlan();
+      raw.schema_version === 1
+        ? emptyNutritionPlan()
+        : nutritionPlanSchema(input.nutritionPlan, 'nutritionPlan');
     let restoredMetadata = false;
     for (const [key, rule] of Object.entries(collectionSchemas)) {
       let entries: unknown =
         key === 'foods' && missingFoods ? SEED_FOODS : input[key];
-      const catalog = seedCatalogs[key];
+      const catalog = catalogs[key];
       if (catalog && Array.isArray(entries)) {
         const seedIds = new Set(catalog.map((row) => row.id));
-        entries = entries.map((entry: unknown) => {
+        const rows = entries.map((entry: unknown) => {
           const row = object(entry, key);
           if (row.is_system !== undefined && row.is_modified !== undefined)
             return row;
@@ -497,6 +594,9 @@ export function validateImportPayload(jsonText: string): ImportResult {
             is_modified: row.is_modified === undefined ? true : row.is_modified
           };
         });
+        entries = isCompact
+          ? restoreCompactCatalog(rows, catalog, catalogOrder?.[key], key)
+          : rows;
       }
       data[key] = collection(entries, rule, key);
     }

@@ -1,17 +1,21 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import type { PersonalTrackerBackup } from '../../src/features/tracker/api/personal-tracker';
+import type { compactBackupPayload } from '../../src/features/tracker/model/data-management';
 
 export const owner = '9bb8cc33-4510-4fde-9a52-97dfee2b9249';
 const origin = 'http://127.0.0.1:3187';
 
-type FixtureOptions = { foods?: object[]; initial?: PersonalTrackerBackup };
+type StoredTrackerBackup =
+  PersonalTrackerBackup | ReturnType<typeof compactBackupPayload>;
+type FixtureOptions = { foods?: object[]; initial?: StoredTrackerBackup };
 
 export async function mockTracker(
   context: BrowserContext,
   { foods = [], initial }: FixtureOptions = {}
 ) {
-  let saved: { revision: number; payload: PersonalTrackerBackup } | null =
-    initial ? { revision: 1, payload: initial } : null;
+  let saved: { revision: number; payload: StoredTrackerBackup } | null = initial
+    ? { revision: 1, payload: initial }
+    : null;
   let offlineWriter: Page | null = null;
   const expires = Math.floor(new Date('2027-01-10T05:00:00Z').getTime() / 1000);
   const authUser = {
@@ -86,7 +90,7 @@ export async function mockTracker(
 
   return {
     current: () => saved?.payload,
-    publish: (payload: PersonalTrackerBackup) => {
+    publish: (payload: StoredTrackerBackup) => {
       saved = { revision: (saved?.revision ?? 0) + 1, payload };
     },
     blockWritesFrom: (page: Page | null) => {

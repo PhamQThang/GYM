@@ -129,7 +129,13 @@ test('dời và chia meal prep, ghi bữa thay và ghi bù qua một lần tải
   await expect(
     page.getByRole('region', { name: 'Tổng dinh dưỡng ngày' })
   ).toContainText('2.438,6 kcal');
-  await expect.poll(() => api.current()?.schema_version).toBe(2);
+  await expect
+    .poll(() => api.current())
+    .toMatchObject({
+      schema_version: 3,
+      catalog: 'compact',
+      data: { nutritionPlan: { setup: expect.any(Object) } }
+    });
 
   await meal('Bữa sáng').getByRole('button', { name: 'Dời hoặc chia' }).click();
   await page
@@ -198,7 +204,13 @@ test('giữ bản nháp meal prep khi mất mạng và khi hai tab ghi khác nha
   const api = await mockTracker(context, { foods });
   await openNutrition(page);
   await page.getByRole('button', { name: 'Dùng meal plan 3 bữa' }).click();
-  await expect.poll(() => api.current()?.schema_version).toBe(2);
+  await expect
+    .poll(() => api.current())
+    .toMatchObject({
+      schema_version: 3,
+      catalog: 'compact',
+      data: { nutritionPlan: { setup: expect.any(Object) } }
+    });
 
   const other = await context.newPage();
   await openNutrition(other);

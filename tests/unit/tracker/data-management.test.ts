@@ -1,12 +1,22 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   assignTrackerOwner,
+  compactBackupPayload,
   createBackupPayload,
   readLegacyTrackerBackup,
   validateImportPayload
 } from '@/src/features/tracker/model/data-management';
 import { useTrackerStore } from '@/src/features/tracker/model/tracker-store';
-import { SEED_FOODS } from '@/src/features/tracker/model/seed';
+import {
+  SEED_FOODS,
+  SEED_PROGRAM,
+  SEED_WORKOUT_DAYS,
+  SEED_WORKOUT_EXERCISES
+} from '@/src/features/tracker/model/seed';
+import {
+  createEmptyPersonalTracker,
+  readPersonalTrackerBackup
+} from '@/src/features/tracker/api/personal-tracker';
 
 function fixture() {
   return JSON.parse(
@@ -52,6 +62,155 @@ function workoutFixture() {
   payload.data.setHistory = [set];
   return payload;
 }
+
+describe('compact tracker backups', () => {
+  const owner = '70000000-0000-4000-8000-000000000001';
+  const blankTracker = () => createEmptyPersonalTracker(owner, 'Người thử');
+
+  it('round-trips a blank tracker without adding a workout plan', () => {
+    const data = blankTracker();
+    const backup = createBackupPayload(data);
+    const compact = compactBackupPayload(backup);
+
+    expect(compact).toMatchObject({
+      schema_version: 3,
+      catalog: 'compact',
+      catalogOrder: { programs: [], workoutDays: [], workoutExercises: [] },
+      data: { exercises: [], foods: [], mealTemplates: [] }
+    });
+    expect(readPersonalTrackerBackup(compact, owner)).toEqual(data);
+    expect(backup.schema_version).toBe(1);
+    expect(backup.data.exercises).toEqual(data.exercises);
+    expect(backup).not.toHaveProperty('catalog');
+  });
+
+  it('keeps edited rows, custom rows, and unmarked differences from the seed', () => {
+    const data = blankTracker();
+    const edited = { ...data.exercises[5]!, is_modified: true };
+    const unmarked = { ...data.exercises[6]!, secondary_muscles: ['Vai'] };
+    const unknownSeed = { ...data.exercises[8]!, id: 'older-catalog-entry' };
+    const custom = {
+      ...data.exercises[7]!,
+      id: 'custom-exercise',
+      is_system: false,
+      is_modified: true
+    };
+    data.exercises = data.exercises.map((exercise) => {
+      if (exercise.id === edited.id) return edited;
+      if (exercise.id === unmarked.id) return unmarked;
+      return exercise;
+    });
+    data.exercises.push(custom, unknownSeed);
+
+    const compact = compactBackupPayload(createBackupPayload(data));
+    expect(compact.data.exercises).toEqual([
+      edited,
+      unmarked,
+      custom,
+      unknownSeed
+    ]);
+    expect(readPersonalTrackerBackup(compact, owner)).toEqual(data);
+  });
+
+  it('round-trips an exercise hidden through the store', () => {
+    useTrackerStore.setState(useTrackerStore.getInitialState(), true);
+    useTrackerStore.getState().importState(blankTracker());
+    useTrackerStore.getState().hideExercise('ex-bench');
+    const backup = createBackupPayload(useTrackerStore.getState());
+    const compact = compactBackupPayload(backup);
+
+    expect(compact.data.exercises).toMatchObject([
+      { id: 'ex-bench', is_active: false, is_modified: true }
+    ]);
+    expect(readPersonalTrackerBackup(compact, owner)).toEqual(backup.data);
+  });
+
+  it('round-trips seed workout plans and keeps absent seed days absent', () => {
+    const data = {
+      ...blankTracker(),
+      activeProgramId: SEED_PROGRAM.id,
+      programs: [SEED_PROGRAM],
+      workoutDays: SEED_WORKOUT_DAYS,
+      workoutExercises: SEED_WORKOUT_EXERCISES
+    };
+
+    const compact = compactBackupPayload(createBackupPayload(data));
+    expect(compact.data).toMatchObject({
+      programs: [],
+      workoutDays: [],
+      workoutExercises: []
+    });
+    expect(compact).not.toHaveProperty('catalogOrder');
+    expect(readPersonalTrackerBackup(compact, owner)).toEqual(data);
+
+    const dayId = data.workoutDays[0]!.id;
+    const partial = {
+      ...data,
+      workoutDays: data.workoutDays.filter((day) => day.id !== dayId),
+      workoutExercises: data.workoutExercises.filter(
+        (exercise) => exercise.workout_day_id !== dayId
+      )
+    };
+    expect(
+      readPersonalTrackerBackup(
+        compactBackupPayload(createBackupPayload(partial)),
+        owner
+      )
+    ).toEqual(partial);
+  });
+
+  it('still reads full v1 and v2 backups', () => {
+    const data = blankTracker();
+    const backup = createBackupPayload(data);
+    expect(readPersonalTrackerBackup(backup, owner)).toEqual(data);
+    expect(
+      readPersonalTrackerBackup({ ...backup, schema_version: 2 }, owner)
+    ).toEqual(data);
+  });
+
+  it('preserves the order of seed and custom rows in a legacy backup', () => {
+    const data = blankTracker();
+    const [first, second, ...rest] = data.foods;
+    const custom = { ...first!, id: 'my-food', is_system: false };
+    data.foods = [second!, custom, first!, ...rest];
+    const imported = readPersonalTrackerBackup(
+      createBackupPayload(data),
+      owner
+    );
+
+    const compact = compactBackupPayload(createBackupPayload(imported));
+
+    expect(compact.data.foods).toEqual([custom]);
+    expect(readPersonalTrackerBackup(compact, owner).foods).toEqual(data.foods);
+  });
+
+  it('requires a compact marker and nutrition plan and rejects invalid references and duplicate IDs', () => {
+    const compact = compactBackupPayload(createBackupPayload(blankTracker()));
+    expect(parse({ ...compact, catalog: undefined }).success).toBe(false);
+    expect(
+      parse({ ...compact, catalogOrder: { foods: ['missing-food'] } }).success
+    ).toBe(false);
+    expect(
+      parse({
+        ...compact,
+        data: { ...compact.data, nutritionPlan: undefined }
+      }).success
+    ).toBe(false);
+    expect(
+      parse({
+        ...compact,
+        data: { ...compact.data, activeProgramId: 'missing-program' }
+      }).success
+    ).toBe(false);
+    const firstSeed = blankTracker().exercises[0]!;
+    expect(
+      parse({
+        ...compact,
+        data: { ...compact.data, exercises: [firstSeed, firstSeed] }
+      }).success
+    ).toBe(false);
+  });
+});
 
 describe('backup validation', () => {
   beforeEach(() => {
