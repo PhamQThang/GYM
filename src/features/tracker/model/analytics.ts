@@ -50,6 +50,13 @@ export function localDateKeyToVietnamNoonIso(dateKey: string): string {
   return `${match[1]}-${match[2]}-${match[3]}T05:00:00.000Z`;
 }
 
+/** Shifts a validated calendar key without applying the browser's time zone. */
+export function shiftDateKey(dateKey: string, days: number): string {
+  const date = new Date(dateKey + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 // ─────────────────────────────────────────────────
 // TYPES
 // ─────────────────────────────────────────────────

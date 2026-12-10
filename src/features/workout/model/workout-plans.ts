@@ -50,7 +50,7 @@ export function getWorkoutDateWeekday(date: string) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? parsed.getUTCDay() : undefined;
 }
 
-type WorkoutSchedule = {
+export type WorkoutSchedule = {
   workoutDays: WorkoutDay[];
   workoutExercises: WorkoutExercise[];
   workoutScheduleOverrides: WorkoutScheduleOverride[];
@@ -59,26 +59,37 @@ type WorkoutSchedule = {
   user: Pick<User, 'id'>;
 };
 
-export function getSuggestedWorkoutDays(program: WorkoutProgram | undefined, schedule: WorkoutSchedule, now = new Date()) {
-  if (!program || program.is_archived) return [];
+export function getLoggedWorkoutSessions(history: WorkoutSession[], sets: WorkoutSet[], owner: string, now: Date) {
+  const loggedSessions = new Set(sets.filter(set => set.status === 'COMPLETED').map(set => set.session_id));
+  return history.filter(session => session.status === 'COMPLETED' && session.user_id === owner
+    && loggedSessions.has(session.id) && Date.parse(session.start_time) <= now.getTime())
+    .sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
+}
+
+export function getRotationWorkoutOrder(ordered: WorkoutDay[], available: WorkoutDay[], lastDayId?: string) {
+  const lastIndex = ordered.findIndex(day => day.id === lastDayId);
+  const activeIds = new Set(available.map(day => day.id));
+  return ordered.slice(lastIndex + 1).concat(ordered.slice(0, lastIndex + 1))
+    .filter(day => activeIds.has(day.id));
+}
+
+export function getScheduledProgramDays(program: WorkoutProgram, schedule: WorkoutSchedule) {
   const ordered = getProgramDays(schedule.workoutDays, program.id, true);
   const withExercises = new Set(schedule.workoutExercises.filter(exercise => exercise.is_active !== false)
     .map(exercise => exercise.workout_day_id));
-  const days = ordered.filter(day => day.is_active !== false && withExercises.has(day.id));
+  return { ordered, days: ordered.filter(day => day.is_active !== false && withExercises.has(day.id)) };
+}
+
+export function getSuggestedWorkoutDays(program: WorkoutProgram | undefined, schedule: WorkoutSchedule, now = new Date()) {
+  if (!program || program.is_archived) return [];
+  const { ordered, days } = getScheduledProgramDays(program, schedule);
   if (days.length === 0) return [];
 
   if (program.schedule_mode === 'rotation') {
     const programDayIds = new Set(ordered.map(day => day.id));
-    const loggedSessions = new Set(schedule.setHistory.filter(set => set.status === 'COMPLETED').map(set => set.session_id));
-    const latest = schedule.workoutHistory.filter(session => session.status === 'COMPLETED'
-      && session.user_id === schedule.user.id && programDayIds.has(session.workout_day_id)
-      && loggedSessions.has(session.id))
-      .reduce<WorkoutSession | undefined>((last, session) =>
-        !last || Date.parse(session.start_time) >= Date.parse(last.start_time) ? session : last, undefined);
-    const lastIndex = ordered.findIndex(day => day.id === latest?.workout_day_id);
-    const next = ordered.slice(lastIndex + 1).concat(ordered.slice(0, lastIndex + 1))
-      .find(day => day.is_active !== false && withExercises.has(day.id));
-    return next ? [next] : [];
+    const latest = getLoggedWorkoutSessions(schedule.workoutHistory, schedule.setHistory, schedule.user.id, now)
+      .filter(session => programDayIds.has(session.workout_day_id)).at(-1);
+    return getRotationWorkoutOrder(ordered, days, latest?.workout_day_id).slice(0, 1);
   }
 
   const today = toLocalDateKey(now);

@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense } from 'react';
+import { useState, lazy, Suspense, type ReactNode } from 'react';
 import { Play, Scale, Target, Activity, Flame, Dumbbell, TrendingUp, TrendingDown, Timer, Minus } from 'lucide-react';
 import { Card, CardHeader, CardTitle } from '../../../shared/ui/Card';
 import { WeightModal } from '../../progress/ui/WeightModal';
@@ -38,12 +38,13 @@ type OverviewProps = {
   workoutActionLabel?: string;
   workoutEmptyTitle?: string;
   workoutDetails?: { label: string; value: string }[];
+  trackerSummary?: ReactNode;
 };
 
 export default function Overview({
   user, programPhase, weightLogs, startWeight: startingWeight, todayDay, workoutHeading, todayExerciseDefs, prMap,
   todayMacros, adherence, mealCalories = [], consumedMealCount = 0, onLogWeight, onOpenNutrition,
-  onOpenWorkout, workoutActionLabel, workoutEmptyTitle, workoutDetails, nutritionActionLabel, cloudWeightRange,
+  onOpenWorkout, workoutActionLabel, workoutEmptyTitle, workoutDetails, nutritionActionLabel, cloudWeightRange, trackerSummary,
 }: OverviewProps) {
   const [showWeightModal, setShowWeightModal] = useState(false);
   const todayDateLabel = formatTodayVietnamese();
@@ -143,6 +144,8 @@ export default function Overview({
           </button>
         </div>
       </div>
+
+      {trackerSummary}
 
       {/* Grid 1: Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

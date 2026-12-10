@@ -3,9 +3,11 @@ import { useTrackerStore } from '../../tracker/model/tracker-store';
 import { calculatePersonalRecords, getTrackerDisplayUser, toLocalDateKey } from '../../tracker/model/analytics';
 import { summarizeNutritionDay, targetsFromUser } from '../../nutrition/model/meal-planning';
 import { initGlobalAudio } from '../../workout/model/notifications';
-import { getActiveWorkoutProgram, getSuggestedWorkoutDays } from '../../workout/model/workout-plans';
+import { getActiveWorkoutProgram } from '../../workout/model/workout-plans';
+import { getWorkoutScheduleOverview, previewWorkoutMove } from '../../workout/model/workout-schedule';
 import { ROUTES } from '../../../shared/routing/navigation';
 import Overview from './Overview';
+import WorkoutScheduleCard from './WorkoutScheduleCard';
 
 export default function TrackerOverview() {
   const navigate = useNavigate();
@@ -25,9 +27,12 @@ export default function TrackerOverview() {
   const activeProgramId = useTrackerStore((s) => s.activeProgramId);
   const activeSession = useTrackerStore((s) => s.activeSession);
   const startWorkout = useTrackerStore((s) => s.startWorkout);
+  const rescheduleWorkoutDay = useTrackerStore((s) => s.rescheduleWorkoutDay);
+  const cancelWorkoutReschedule = useTrackerStore((s) => s.cancelWorkoutReschedule);
   const logWeight = useTrackerStore((s) => s.logWeight);
 
-  const today = toLocalDateKey(new Date());
+  const now = new Date();
+  const today = toLocalDateKey(now);
   const nutrition = summarizeNutritionDay({ mealTemplates, meals, mealItems, nutritionPlan }, today, targetsFromUser(user));
   const todayMacros = {
     pro: nutrition.unknown.has('protein') ? null : Math.round(nutrition.actual.protein),
@@ -43,9 +48,9 @@ export default function TrackerOverview() {
 
   // ── Today's Workout ──────────────────────────────
   const program = getActiveWorkoutProgram(programs, activeProgramId);
-  const todayDay = getSuggestedWorkoutDays(program, {
-    user, workoutDays, workoutExercises, workoutScheduleOverrides, workoutHistory, setHistory,
-  })[0] ?? null;
+  const scheduleData = { user, workoutDays, workoutExercises, workoutScheduleOverrides, workoutHistory, setHistory, activeSession };
+  const schedule = getWorkoutScheduleOverview(program, scheduleData, now);
+  const todayDay = schedule?.rotationDays[0] ?? schedule?.upcoming.find(entry => entry.date === today)?.day ?? null;
   const todayExercises = todayDay
     ? workoutExercises
         .filter(we => we.workout_day_id === todayDay.id && we.is_active !== false)
@@ -75,6 +80,11 @@ export default function TrackerOverview() {
   ).length;
 
   // ── Hero: Start Workout ──────────────────────────
+  const openWorkout = (dayId: string) => {
+    initGlobalAudio();
+    startWorkout(dayId);
+    navigate(ROUTES.workout);
+  };
   const handleStartWorkout = () => {
     if (activeSession) {
       navigate('/workout');
@@ -85,9 +95,7 @@ export default function TrackerOverview() {
       return;
     }
     if (!todayDay || !hasExercisesToday) return;
-    initGlobalAudio();
-    startWorkout(todayDay.id);
-    navigate('/workout');
+    openWorkout(todayDay.id);
   };
 
   return <Overview
@@ -110,5 +118,9 @@ export default function TrackerOverview() {
     onOpenWorkout={handleStartWorkout}
     workoutActionLabel={activeSession ? 'Tiếp tục buổi tập' : !program ? 'Gợi ý giáo án' : undefined}
     workoutEmptyTitle={program ? undefined : 'Chưa có giáo án'}
+    trackerSummary={schedule && <WorkoutScheduleCard key={program?.id} schedule={schedule}
+      latestName={schedule.latest?.workout_day_name ?? workoutDays.find(day => day.id === schedule.latest?.workout_day_id)?.name ?? 'Buổi tập'}
+      previewMove={move => previewWorkoutMove(program, scheduleData, move, now)}
+      onMove={rescheduleWorkoutDay} onCancelMove={cancelWorkoutReschedule} onStart={activeSession ? undefined : openWorkout} />}
   />;
 }
