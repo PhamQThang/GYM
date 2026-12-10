@@ -1,7 +1,8 @@
 import React from 'react';
 import { Check, Copy, Trash2, History, Trophy, MoreVertical } from 'lucide-react';
 import { useTrackerStore } from '../../tracker/model/tracker-store';
-import { WorkoutSet } from '../../tracker/model/types';
+import type { WorkoutSet } from '../../tracker/model/types';
+import { isValidSetInput } from '../model/workout-validation';
 
 interface SetRowProps {
   workoutSet: WorkoutSet;
@@ -18,22 +19,24 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestRepsByWeig
   const duplicateSet = useTrackerStore((s) => s.duplicateSet);
 
   const isCompleted = workoutSet.status === 'COMPLETED';
+  const isPlanned = workoutSet.status === 'PLANNED';
 
   // UI Buffers to allow empty string edits without pushing NaN to domain state
   const savedWeight = workoutSet.weight;
-  const defaultWeight = savedWeight === 0 && workoutSet.status === 'PLANNED' ? '' : savedWeight;
+  const defaultWeight = savedWeight === 0 && isPlanned && prevPerf?.weight !== 0 ? '' : savedWeight;
 
   const DEFAULT_WEIGHT_STEP = 2.5;
   const DEFAULT_REPS_STEP = 1;
 
   const [localWeight, setLocalWeight] = React.useState<string | number>(defaultWeight);
-  const [localReps, setLocalReps] = React.useState<string | number>(workoutSet.reps || '');
+  const [localReps, setLocalReps] = React.useState<string | number>(workoutSet.reps);
   const [isEditingWeight, setIsEditingWeight] = React.useState(false);
   const [isEditingReps, setIsEditingReps] = React.useState(false);
   const [showMenu, setShowMenu] = React.useState(false);
   const [weightError, setWeightError] = React.useState('');
   const [repsError, setRepsError] = React.useState('');
   const historyId = React.useId();
+  const previousSummary = prevPerf && `Trước ${prevPerf.weight.toLocaleString('vi-VN')} kg × ${prevPerf.reps} rep`;
   const enteredWeight = localWeight === '' || weightError ? undefined : Number(localWeight);
   const bestReps = enteredWeight === undefined ? undefined : bestRepsByWeight.get(enteredWeight);
 
@@ -44,7 +47,7 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestRepsByWeig
 
   React.useEffect(() => {
     if (isEditingReps || repsError) return;
-    setLocalReps(workoutSet.reps || '');
+    setLocalReps(workoutSet.reps);
   }, [workoutSet.reps, isEditingReps, repsError]);
 
   const handleWeightChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -77,7 +80,7 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestRepsByWeig
   const handleRepsBlur = () => {
     setIsEditingReps(false);
     if (repsError) return;
-    setLocalReps(workoutSet.reps || '');
+    setLocalReps(workoutSet.reps);
   };
 
   const handleWeightStep = (amount: number) => {
@@ -89,6 +92,16 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestRepsByWeig
     setIsEditingWeight(false);
     setLocalWeight(nextVal);
     updateSet(workoutSet.id, nextVal, workoutSet.reps);
+  };
+
+  const handleReusePrevious = (weight: number, reps: number) => {
+    setWeightError('');
+    setRepsError('');
+    setIsEditingWeight(false);
+    setIsEditingReps(false);
+    setLocalWeight(weight);
+    setLocalReps(reps);
+    updateSet(workoutSet.id, weight, reps);
   };
 
   const handleRepsStep = (amount: number) => {
@@ -110,9 +123,20 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestRepsByWeig
         <div className="col-span-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 md:col-span-1 md:flex-col">
            <span className="font-bold text-sm tracking-wider">HIỆP {workoutSet.set_number}</span>
            {(prevPerf || bestReps !== undefined) && <div id={historyId} className="flex flex-wrap gap-x-2 gap-y-1 text-xs">
-             {prevPerf && <span className="inline-flex items-center gap-1 text-[var(--color-text-muted)]">
-               <History className="size-3 shrink-0" aria-hidden /> Trước {prevPerf.weight.toLocaleString('vi-VN')} kg × {prevPerf.reps} rep
-             </span>}
+             {prevPerf && (isPlanned && isValidSetInput(prevPerf.weight, prevPerf.reps) ? (
+               <button
+                 type="button"
+                 aria-label={`${previousSummary}. Dùng số buổi trước cho hiệp ${workoutSet.set_number}`}
+                 onClick={() => handleReusePrevious(prevPerf.weight, prevPerf.reps)}
+                 className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[var(--color-border)] px-2 text-left text-[var(--color-text-muted)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
+               >
+                 <Copy className="size-3 shrink-0" aria-hidden /> {previousSummary}
+               </button>
+             ) : (
+               <span className="inline-flex items-center gap-1 text-[var(--color-text-muted)]">
+                 <History className="size-3 shrink-0" aria-hidden /> {previousSummary}
+               </span>
+             ))}
              {enteredWeight !== undefined && bestReps !== undefined && <span className="text-[var(--color-primary)]">
                {enteredWeight.toLocaleString('vi-VN')} kg · tốt nhất {bestReps} rep
              </span>}

@@ -128,6 +128,56 @@ describe('personal workout plans', () => {
     expect(getProgramDays(get().workoutDays, 'prog-hyp-5x').some(day => day.id === 'day-push')).toBe(true);
   });
 
+  it('copies a day and active exercise settings to a chosen program and weekday without moving logs', () => {
+    const slot = start('we-push-1');
+    record();
+    save();
+    get().updateWorkoutExercise(slot.id, { progression_increment_kg: 2.5, fallback_exercise_id: 'ex-bench' });
+    const removed = get().workoutExercises.find(entry => entry.workout_day_id === slot.workout_day_id && entry.id !== slot.id)!;
+    get().removeExerciseFromDay(removed.id);
+    const target = get().createWorkoutProgram('Lịch tại nhà')!;
+    get().addWorkoutDay(target, { ...fields, name: 'Ngày có sẵn' });
+    const history = structuredClone(get().workoutHistory);
+    const logs = structuredClone(get().setHistory);
+    const source = structuredClone(get().workoutDays.find(day => day.id === slot.workout_day_id));
+    const overrides = [{ workout_day_id: slot.workout_day_id, from_date: '2026-12-07', to_date: '2026-12-08' }];
+    useTrackerStore.setState({ workoutScheduleOverrides: overrides });
+
+    const destination = { programId: target, fields: { ...fields, day_of_week: 5, name: '  Push tại nhà  ' } };
+    const copyId = get().cloneWorkoutDay(slot.workout_day_id, destination);
+    expect(copyId).toBeDefined();
+    expect(copyId).not.toBe(slot.workout_day_id);
+    reloadTracker();
+
+    const [first, copied] = getProgramDays(get().workoutDays, target);
+    expect(first?.name).toBe('Ngày có sẵn');
+    expect(copied).toMatchObject({
+      ...destination.fields, id: copyId, program_id: target, name: 'Push tại nhà',
+      schedule_from_date: toLocalDateKey(new Date()),
+    });
+    const copiedSlots = get().workoutExercises.filter(entry => entry.workout_day_id === copyId);
+    expect(copiedSlots).toHaveLength(5);
+    expect(copiedSlots[0]).toMatchObject({
+      exercise_id: slot.exercise_id, planned_sets: slot.planned_sets, rep_range_min: slot.rep_range_min,
+      rep_range_max: slot.rep_range_max, rest_seconds: slot.rest_seconds, progression_increment_kg: 2.5,
+      fallback_exercise_id: 'ex-bench',
+    });
+    expect(copiedSlots.map(entry => entry.id)).not.toContain(slot.id);
+    expect(get().workoutDays.find(day => day.id === source?.id)).toEqual(source);
+    expect(getActiveWorkoutProgram(get().programs, get().activeProgramId)?.id).toBe('prog-hyp-5x');
+    expect(get().workoutHistory).toEqual(history);
+    expect(get().setHistory).toEqual(logs);
+    expect(get().workoutScheduleOverrides).toEqual(overrides);
+  });
+
+  it('rejects unavailable destinations and invalid day fields without adding copies', () => {
+    const before = structuredClone(get().workoutDays);
+    expect(get().cloneWorkoutDay('day-push', { programId: 'missing', fields })).toBeUndefined();
+    expect(get().cloneWorkoutDay('day-push', { programId: 'prog-hyp-5x', fields: { ...fields, day_of_week: 7 } })).toBeUndefined();
+    expect(get().cloneWorkoutDay('day-push', { programId: 'prog-hyp-5x', fields: { ...fields, name: ' ' } })).toBeUndefined();
+    expect(get().workoutDays).toEqual(before);
+  });
+
   it('advances a rotation after a logged workout and wraps after the last day (KH4)', () => {
     get().setWorkoutScheduleMode('prog-hyp-5x', 'rotation');
     expect(nextDays()).toEqual(['day-push']);

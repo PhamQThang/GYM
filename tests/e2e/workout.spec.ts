@@ -125,6 +125,110 @@ test('cập nhật lịch sử từ Supabase khi đang sửa tạ', async ({ pag
   await expect(page.getByText('50 kg · tốt nhất 11 rep')).toBeVisible();
 });
 
+test('điền lại số buổi trước cho đúng hiệp và bài thay thế', async ({ page, context }) => {
+  const initial = workoutFixture();
+  initial.data.setHistory.find(set => set.exercise_id === fallbackId)!.weight = 0;
+  const api = await mockTracker(context, { initial });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/workout');
+  await page.getByRole('button', { name: /Push/ }).click();
+
+  const weight = page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' });
+  const reps = page.getByRole('spinbutton', { name: 'Số lần (reps) cho hiệp 1' });
+  const reuse = page.getByRole('button', { name: /Dùng số buổi trước cho hiệp 1/ });
+  const complete = page.getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true });
+
+  await weight.fill('');
+  await reps.fill('1.5');
+  await expect(page.getByRole('alert').filter({ hasText: 'Giá trị này chưa được lưu' })).toBeVisible();
+  await expect(complete).toBeDisabled();
+  await expect(reuse).toContainText('Trước 50 kg × 8 rep');
+  await reuse.click();
+  await expect(weight).toHaveValue('50');
+  await expect(reps).toHaveValue('8');
+  await expect(page.getByText('50 kg · tốt nhất 10 rep')).toBeVisible();
+  await expect(complete).toBeEnabled();
+  await expect(page.getByRole('alert').filter({ hasText: 'Giá trị này chưa được lưu' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Thêm Hiệp' }).click();
+  await expect(page.getByRole('button', { name: /Dùng số buổi trước cho hiệp 2/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /Máy bận\? Đổi sang/ }).click();
+  await expect(reuse).toContainText('Trước 0 kg × 9 rep');
+  await weight.fill('20');
+  await reuse.click();
+  await expect(weight).toHaveValue('0');
+  await expect(reps).toHaveValue('9');
+  await expect.poll(() => api.current()?.data.activeSets[0]).toMatchObject({ weight: 0, reps: 9, status: 'PLANNED' });
+  await page.reload();
+  await expect(weight).toHaveValue('0');
+  await expect(reps).toHaveValue('9');
+  await complete.click();
+  await expect(reuse).toHaveCount(0);
+  await expect(page.getByText('Trước 0 kg × 9 rep')).toBeVisible();
+});
+
+test('chỉ hiệp dự kiến mới có thể dùng lại số buổi trước', async ({ page, context }) => {
+  const initial = workoutFixture();
+  initial.data.activeSession = {
+    id: 'in-progress', user_id: owner, workout_day_id: dayId, start_time: fixedTime.toISOString(),
+    status: 'IN_PROGRESS', total_volume: 0, loaded_planned_exercises: [slotId],
+  };
+  initial.data.activeSets = [{
+    id: 'skipped', session_id: 'in-progress', workout_exercise_id: slotId,
+    set_number: 1, weight: 40, reps: 7, status: 'SKIPPED',
+  }];
+  await mockTracker(context, { initial });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/workout');
+
+  await expect(page.getByText('Trước 50 kg × 8 rep')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Dùng số buổi trước cho hiệp 1/ })).toHaveCount(0);
+  await expect(page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' })).toHaveValue('40');
+});
+
+test('sao chép một ngày sang giáo án khác rồi chỉnh bản sao', async ({ page, context }) => {
+  const initial = workoutFixture();
+  initial.data.programs.push({ ...initial.data.programs[0]!, id: 'target', name: 'Giáo án ở nhà' });
+  const api = await mockTracker(context, { initial });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/workout/program');
+
+  const copyDay = page.getByRole('button', { name: 'Sao chép ngày', exact: true });
+  const viewedPlan = page.getByLabel('Giáo án của bạn');
+  await copyDay.click();
+  await expect(page.getByLabel('Giáo án đích')).toHaveValue(programId);
+  await page.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(viewedPlan).toHaveValue(programId);
+  expect(api.current()?.data.workoutDays).toHaveLength(1);
+
+  await copyDay.click();
+  await page.getByLabel('Giáo án đích').selectOption('target');
+  await page.getByLabel('Tên ngày tập').fill('Push ở nhà');
+  await page.getByLabel('Thứ trong tuần').selectOption('5');
+  await page.getByRole('button', { name: 'Lưu bản sao ngày' }).click();
+
+  await expect(viewedPlan).toHaveValue('target');
+  await expect(page.getByRole('heading', { name: 'Push ở nhà' })).toBeVisible();
+  await expect(page.getByText('Thứ sáu', { exact: true })).toBeVisible();
+  await expect(page.getByText('Đẩy ngực trên với máy Smith', { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await page.getByRole('button', { name: 'Sửa ngày', exact: true }).click();
+  await page.getByLabel('Tên ngày tập').fill('Push ở nhà buổi sáng');
+  await page.getByRole('button', { name: 'Lưu ngày tập' }).click();
+  await expect.poll(() => api.current()?.data.workoutDays.find(day => day.program_id === 'target'))
+    .toMatchObject({ name: 'Push ở nhà buổi sáng', day_of_week: 5 });
+  expect(api.current()?.data.workoutDays.find(day => day.id === dayId)).toMatchObject({ name: 'Push', day_of_week: 3 });
+  expect(api.current()?.data.activeProgramId).toBe(programId);
+
+  await page.reload();
+  await viewedPlan.selectOption('target');
+  await expect(page.getByRole('heading', { name: 'Push ở nhà buổi sáng' })).toBeVisible();
+  await expect(page.getByText('Đẩy ngực trên với máy Smith', { exact: true })).toBeVisible();
+});
+
 for (const width of [390, 320, 1280]) {
   test(`xem lịch sử theo mức tạ, đổi bài và lưu hiệp ở ${width}px`, async ({ page, context }) => {
     const api = await mockTracker(context, { initial: workoutFixture() });

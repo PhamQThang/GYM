@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../../shared/ui/Card';
 import { useTrackerStore } from '../../tracker/model/tracker-store';
@@ -31,19 +31,21 @@ export default function TrackerProgramEditor() {
   const removeProgram = useTrackerStore(state => state.removeWorkoutProgram);
   const restoreProgram = useTrackerStore(state => state.restoreWorkoutProgram);
   const addDay = useTrackerStore(state => state.addWorkoutDay);
+  const cloneDay = useTrackerStore(state => state.cloneWorkoutDay);
   const archiveDay = useTrackerStore(state => state.setWorkoutDayArchived);
   const addExerciseToDay = useTrackerStore(state => state.addExerciseToDay);
   const removeExercise = useTrackerStore(state => state.removeExerciseFromDay);
   const updateExercise = useTrackerStore(state => state.updateWorkoutExercise);
   const reorder = useTrackerStore(state => state.reorderExercises);
 
-  const [viewedProgramId, setViewedProgramId] = useState<string>();
+  const [view, setView] = useState<{ programId: string; copiedDayId?: string }>();
   const [programForm, setProgramForm] = useState<{ mode: 'create' | 'copy' | 'rename'; name: string }>();
   const [addingDay, setAddingDay] = useState(false);
   const [showStarter, setShowStarter] = useState(() => !programs.some(entry => !entry.is_archived));
 
   const activeProgram = getActiveWorkoutProgram(programs, activeProgramId);
-  const program = programs.find(entry => entry.id === viewedProgramId) ?? activeProgram ?? programs[0];
+  const program = programs.find(entry => entry.id === view?.programId) ?? activeProgram ?? programs[0];
+  const copiedDayId = program?.id === view?.programId ? view?.copiedDayId : undefined;
   const activeDays = getProgramDays(workoutDays, program?.id);
   const archivedDays = getProgramDays(workoutDays, program?.id, true).filter(day => day.is_active === false);
   const archiveOnly = program && shouldArchiveWorkoutProgram(program, workoutDays, workoutHistory, activeSession);
@@ -58,7 +60,7 @@ export default function TrackerProgramEditor() {
       onUse={(preferences, startNow) => {
         const created = createStarterProgram(preferences);
         if (!created) return false;
-        setViewedProgramId(created.programId);
+        setView({ programId: created.programId });
         setAddingDay(false);
         setProgramForm(undefined);
         setShowStarter(false);
@@ -80,7 +82,7 @@ export default function TrackerProgramEditor() {
             <label className="grid min-w-56 flex-1 gap-1 text-sm">
               Giáo án của bạn
               <select className={field} value={program.id} onChange={event => {
-                setViewedProgramId(event.target.value);
+                setView({ programId: event.target.value });
                 setProgramForm(undefined);
                 setAddingDay(false);
               }}>
@@ -134,7 +136,7 @@ export default function TrackerProgramEditor() {
               renameProgram(program.id, programForm.name);
             } else {
               const id = createProgram(programForm.name, programForm.mode === 'copy' ? program?.id : undefined);
-              if (id) setViewedProgramId(id);
+              if (id) setView({ programId: id });
               setAddingDay(false);
             }
             setProgramForm(undefined);
@@ -165,7 +167,8 @@ export default function TrackerProgramEditor() {
       )}
 
       {program && (
-        <ProgramEditor key={`editor:${program.id}:${Boolean(program.is_archived)}`} program={program} workoutDays={activeDays} workoutExercises={workoutExercises} exercises={exercises}
+        <ProgramEditor key={`editor:${program.id}:${Boolean(program.is_archived)}:${copiedDayId ?? ''}`} program={program}
+          workoutDays={activeDays} workoutExercises={workoutExercises} exercises={exercises} initialExpandedDayId={copiedDayId}
           actions={program.is_archived ? undefined : {
             addDay: () => setAddingDay(true),
             addExercise: (dayId, exerciseId) => addExerciseToDay(dayId, { exercise_id: exerciseId }),
@@ -174,7 +177,15 @@ export default function TrackerProgramEditor() {
           renderDayControls={program.is_archived ? undefined : dayId => {
             const index = activeDays.findIndex(day => day.id === dayId);
             const day = activeDays[index];
-            return day && <DayControls day={day} first={index === 0} last={index === activeDays.length - 1} />;
+            return day && <DayControls day={day} programs={programs} first={index === 0} last={index === activeDays.length - 1}
+              onCopy={(programId, fields) => {
+                const id = cloneDay(day.id, { programId, fields });
+                if (id) {
+                  setView({ programId, copiedDayId: id });
+                  setAddingDay(false);
+                  setProgramForm(undefined);
+                }
+              }} />;
           }} />
       )}
 
@@ -261,10 +272,16 @@ function ScheduleControls({ program, days }: { program: WorkoutProgram; days: Wo
   );
 }
 
-function DayControls({ day, first, last }: { day: WorkoutDay; first: boolean; last: boolean }) {
+function DayControls({ day, programs, first, last, onCopy }: {
+  day: WorkoutDay;
+  programs: WorkoutProgram[];
+  first: boolean;
+  last: boolean;
+  onCopy: (programId: string, fields: WorkoutDayFields) => void;
+}) {
   const [editing, setEditing] = useState(false);
+  const [copyTarget, setCopyTarget] = useState<string>();
   const editDay = useTrackerStore(state => state.updateWorkoutDay);
-  const cloneDay = useTrackerStore(state => state.cloneWorkoutDay);
   const moveDay = useTrackerStore(state => state.moveWorkoutDay);
   const archiveDay = useTrackerStore(state => state.setWorkoutDayArchived);
 
@@ -274,13 +291,29 @@ function DayControls({ day, first, last }: { day: WorkoutDay; first: boolean; la
       setEditing(false);
     }} onCancel={() => setEditing(false)} />;
   }
+  if (copyTarget !== undefined) {
+    const destinations = programs.filter(program => !program.is_archived);
+    const destination = destinations.find(program => program.id === copyTarget);
+    return (
+      <DayFieldsForm initial={{ ...day, name: day.name + ' (bản sao)' }} submitLabel="Lưu bản sao ngày"
+        onSave={fields => { if (destination) onCopy(destination.id, fields); }}
+        onCancel={() => setCopyTarget(undefined)} disabled={!destination}>
+        <label className="grid min-w-0 gap-1 text-sm sm:col-span-2">Giáo án đích
+          <select className={field} value={destination?.id ?? ''} onChange={event => setCopyTarget(event.target.value)}>
+            {!destination && <option value="" disabled>Chọn giáo án đích</option>}
+            {destinations.map(program => <option key={program.id} value={program.id}>{program.name}</option>)}
+          </select>
+        </label>
+      </DayFieldsForm>
+    );
+  }
   return (
     <div className="space-y-2 text-sm">
       <p className="text-[var(--color-text-muted)]">{WORKOUT_WEEKDAYS[day.day_of_week]}</p>
       {day.notes && <p className="whitespace-pre-wrap">{day.notes}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={secondaryButton} onClick={() => setEditing(true)}>Sửa ngày</button>
-        <button type="button" className={secondaryButton} onClick={() => cloneDay(day.id)}>Sao chép ngày</button>
+        <button type="button" className={secondaryButton} onClick={() => setCopyTarget(day.program_id)}>Sao chép ngày</button>
         <button type="button" className={secondaryButton} disabled={first} onClick={() => moveDay(day.id, -1)}>Đưa lên</button>
         <button type="button" className={secondaryButton} disabled={last} onClick={() => moveDay(day.id, 1)}>Đưa xuống</button>
         <button type="button" className={secondaryButton} onClick={() => archiveDay(day.id, true)}>Lưu trữ ngày</button>
@@ -289,10 +322,13 @@ function DayControls({ day, first, last }: { day: WorkoutDay; first: boolean; la
   );
 }
 
-function DayFieldsForm({ initial, onSave, onCancel }: {
+function DayFieldsForm({ initial, onSave, onCancel, children, submitLabel = 'Lưu ngày tập', disabled = false }: {
   initial?: WorkoutDayFields;
   onSave: (fields: WorkoutDayFields) => void;
   onCancel: () => void;
+  children?: ReactNode;
+  submitLabel?: string;
+  disabled?: boolean;
 }) {
   const [draft, setDraft] = useState<WorkoutDayFields>(() => ({
     name: initial?.name ?? '', day_of_week: initial?.day_of_week ?? 1,
@@ -301,9 +337,10 @@ function DayFieldsForm({ initial, onSave, onCancel }: {
   return (
     <form className="space-y-3" onSubmit={event => {
       event.preventDefault();
-      if (draft.name.trim()) onSave(draft);
+      if (!disabled && draft.name.trim()) onSave(draft);
     }}>
       <div className="grid gap-3 sm:grid-cols-2">
+        {children}
         <label className="grid gap-1 text-sm">Tên ngày tập
           <input className={field} autoFocus required value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} />
         </label>
@@ -320,7 +357,7 @@ function DayFieldsForm({ initial, onSave, onCancel }: {
         </label>
       </div>
       <div className="flex gap-2">
-        <button className={primaryButton} disabled={!draft.name.trim()}>Lưu ngày tập</button>
+        <button className={primaryButton} disabled={disabled || !draft.name.trim()}>{submitLabel}</button>
         <button type="button" className={secondaryButton} onClick={onCancel}>Hủy</button>
       </div>
     </form>

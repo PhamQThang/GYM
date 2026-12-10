@@ -75,7 +75,7 @@ export interface WorkoutState {
   restoreWorkoutProgram: (programId: string) => void;
   addWorkoutDay: (programId: string, fields: WorkoutDayFields) => void;
   updateWorkoutDay: (dayId: string, fields: WorkoutDayFields) => void;
-  cloneWorkoutDay: (dayId: string) => void;
+  cloneWorkoutDay: (dayId: string, destination?: { programId: string; fields: WorkoutDayFields }) => string | undefined;
   moveWorkoutDay: (dayId: string, direction: -1 | 1) => void;
   setWorkoutDayArchived: (dayId: string, archived: boolean) => void;
   setWorkoutScheduleMode: (programId: string, mode: WorkoutScheduleMode) => void;
@@ -554,20 +554,26 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
     };
   }),
 
-  cloneWorkoutDay: (dayId) => set((state) => {
-    const source = state.workoutDays.find(day => day.id === dayId && day.is_active !== false);
-    if (!source) return state;
-    const order = getProgramDays(state.workoutDays, source.program_id, true);
+  cloneWorkoutDay: (dayId, destination) => {
+    const { programs, workoutDays, workoutExercises } = get();
+    const source = workoutDays.find(day => day.id === dayId && day.is_active !== false);
+    if (!source) return;
+    const programId = destination?.programId ?? source.program_id;
+    const fields = destination?.fields ?? { ...source, name: source.name + ' (bản sao)' };
+    if (!validDayFields(fields) || !programs.some(program => program.id === programId && !program.is_archived)) return;
+
+    const order = getProgramDays(workoutDays, programId, true);
     const lastOrder = order.at(-1)?.order_index ?? order.length - 1;
     const id = 'wd-' + crypto.randomUUID();
-    return {
-      workoutDays: [...state.workoutDays, {
-        ...source, id, name: source.name + ' (bản sao)', order_index: lastOrder + 1,
-        schedule_from_date: toLocalDateKey(new Date()), is_system: false, is_modified: true,
+    set({
+      workoutDays: [...workoutDays, {
+        ...fields, id, program_id: programId, name: fields.name.trim(), order_index: lastOrder + 1,
+        schedule_from_date: toLocalDateKey(new Date()), is_active: true, is_system: false, is_modified: true,
       }],
-      workoutExercises: [...state.workoutExercises, ...copyDayExercises(state.workoutExercises, dayId, id)],
-    };
-  }),
+      workoutExercises: [...workoutExercises, ...copyDayExercises(workoutExercises, dayId, id)],
+    });
+    return id;
+  },
 
   moveWorkoutDay: (dayId, direction) => set((state) => {
     const target = state.workoutDays.find(day => day.id === dayId && day.is_active !== false);

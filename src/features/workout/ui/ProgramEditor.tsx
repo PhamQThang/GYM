@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus, Settings2, Trash2, ChevronDown, ChevronUp, Check, FolderPlus, ArrowUp, ArrowDown } from 'lucide-react';
 import { Card } from '../../../shared/ui/Card';
 import ExercisePicker from './ExercisePicker';
@@ -15,17 +15,22 @@ type ProgramActions = {
   reorder: (dayId: string, ids: string[]) => void;
 };
 
-export default function ProgramEditor({ program, workoutDays, workoutExercises, exercises, actions, renderDayControls }: {
+export default function ProgramEditor({ program, workoutDays, workoutExercises, exercises, actions, renderDayControls, initialExpandedDayId }: {
   program?: Pick<WorkoutProgram, 'id' | 'name' | 'phase'>;
   workoutDays: Pick<WorkoutDay, 'id' | 'program_id' | 'name' | 'focus' | 'is_active'>[];
   workoutExercises: DayExercise[];
   exercises: ExerciseEntry[];
   actions?: ProgramActions;
   renderDayControls?: (dayId: string) => ReactNode;
+  initialExpandedDayId?: string;
 }) {
   const pDays = workoutDays.filter(d => d.program_id === program?.id && d.is_active !== false);
 
-  const [expandedDay, setExpandedDay] = useState<string | null>(pDays[0]?.id || null);
+  const [expandedDay, setExpandedDay] = useState<string | null>(initialExpandedDayId ?? pDays[0]?.id ?? null);
+  const copiedDayButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    copiedDayButton.current?.focus();
+  }, [initialExpandedDayId]);
   const [editingExId, setEditingExId] = useState<string | null>(null);
   const [draft, setDraft] = useState({
     planned_sets: '', rep_range_min: '', rep_range_max: '', rest_seconds: '', progression_increment_kg: '',
@@ -89,6 +94,9 @@ export default function ProgramEditor({ program, workoutDays, workoutExercises, 
              return (
                <Card key={day.id} className="overflow-hidden p-0 border-[var(--color-border)]">
                  <button 
+                    type="button"
+                    ref={day.id === initialExpandedDayId ? copiedDayButton : undefined}
+                    aria-expanded={isExpanded}
                     onClick={() => setExpandedDay(isExpanded ? null : day.id)}
                     className="w-full flex items-center justify-between p-6 bg-[var(--color-card-bg)] hover:bg-[var(--color-card-hover)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] focus-visible:-outline-offset-2 transition-colors"
                  >
