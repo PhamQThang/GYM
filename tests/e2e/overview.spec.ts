@@ -65,15 +65,16 @@ test('xem trước, dời, hủy và tập bù một buổi theo thứ', async (
   await edit.click();
   await schedule.getByLabel('Ngày tập mới').fill('2026-12-08');
   await expect(schedule.getByRole('button', { name: 'Xác nhận dời' })).toBeDisabled();
-  await schedule.getByLabel('Ngày tập mới').fill('2026-12-11');
-  await expect(preview).toContainText('Push');
-  await expect(preview).toContainText('Chân');
+  await schedule.getByLabel('Ngày tập mới').fill('2026-12-25');
+  await expect(preview.getByRole('listitem').filter({ hasText: '25/12' })).toHaveText([
+    /25\/12.*Push/, /25\/12.*Chân/,
+  ]);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   expect(api.current()?.data.workoutScheduleOverrides).toEqual([]);
   await schedule.getByRole('button', { name: 'Xác nhận dời' }).click();
   await expect(edit).toBeHidden();
   await expect.poll(() => api.current()?.data.workoutScheduleOverrides).toEqual([
-    { workout_day_id: 'day-0', from_date: '2026-12-07', to_date: '2026-12-11' },
+    { workout_day_id: 'day-0', from_date: '2026-12-07', to_date: '2026-12-25' },
   ]);
   await page.reload();
   await expect(upcoming.getByText('Đã dời', { exact: false })).toBeVisible();
@@ -92,6 +93,13 @@ test('xem trước, dời, hủy và tập bù một buổi theo thứ', async (
   await expect(schedule).toContainText('Buổi gần nhất đã hoàn thành');
   await expect(upcoming.getByRole('button', { name: 'Tập Push', exact: true })).toBeHidden();
   await expect(upcoming.getByRole('button', { name: 'Tập Pull', exact: true })).toBeVisible();
+  await upcoming.getByRole('button', { name: 'Tập Pull', exact: true }).click();
+  await finishWorkout(page);
+  await expect.poll(() => api.current()?.data.workoutHistory.at(-1)?.workout_day_id).toBe('day-1');
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Đã tập hôm nay' }).first()).toBeDisabled();
+  await expect(page.getByText('Ngày Nghỉ', { exact: true })).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Tổng kết tuần' })).toContainText('2 buổi hoàn thành');
 });
 
 test('giữ buổi kế tiếp qua ngày nghỉ và chỉ tiến xoay vòng sau khi lưu', async ({ context, page }) => {
@@ -152,7 +160,14 @@ test('tổng kết tuần hiển thị buổi tập, reps ở cùng mức tạ v
   await expect(summary).toContainText('2/6 bữa theo kế hoạch đã xử lý');
   await expect(summary).toContainText('−0,5 kg');
 
-  await page.getByRole('button', { name: 'Xem phần ăn còn lại' }).click();
+  const nutritionAction = page.getByRole('button', { name: 'Xem phần ăn còn lại' });
+  const startAction = page.getByRole('button', { name: 'Bắt Đầu Pull', exact: true });
+  const nutritionBox = (await nutritionAction.boundingBox())!;
+  const startBox = (await startAction.boundingBox())!;
+  const overlaps = nutritionBox.x < startBox.x + startBox.width && startBox.x < nutritionBox.x + nutritionBox.width
+    && nutritionBox.y < startBox.y + startBox.height && startBox.y < nutritionBox.y + nutritionBox.height;
+  expect(overlaps).toBe(false);
+  await nutritionAction.click();
   const meal = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Bữa sáng', exact: true }) });
   await meal.getByRole('button', { name: 'Ăn đúng kế hoạch' }).click();
   await expect.poll(() => api.current()?.data.mealItems.some(item => item.meal_id.endsWith(wednesday))).toBe(true);
@@ -178,4 +193,36 @@ test('tổng kết tuần mới có trạng thái trống khi chưa đủ dữ l
   await expect(summary.getByText('Cân nặng trong tuần')).toBeHidden();
   await expect(page.getByRole('region', { name: 'Buổi chưa ghi theo lịch' })).toContainText('Chưa thấy buổi nào bị lỡ');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('cập nhật lịch và tuần mới qua nửa đêm Việt Nam khi vẫn mở Tổng quan', async ({ context, page }) => {
+  await mockTracker(context, { initial: overviewFixture('weekly') });
+  await page.clock.install({ time: new Date('2026-12-13T16:50:00Z') });
+  await page.goto('/');
+  const summary = page.getByRole('region', { name: 'Tổng kết tuần' });
+  const upcoming = page.getByRole('region', { name: 'Lịch sắp tới' });
+  await expect(summary).toContainText('Từ 07/12 đến 13/12');
+  await expect(upcoming.getByRole('button', { name: 'Tập Push' })).toBeHidden();
+  await page.clock.fastForward(10 * 60 * 1000);
+  await expect(summary).toContainText('Từ 14/12 đến 14/12');
+  await expect(upcoming.getByRole('button', { name: 'Tập Push' })).toBeVisible();
+});
+
+test('tập lần đã dời trước khi cùng ngày có hai lần của một buổi', async ({ context, page }) => {
+  const initial = overviewFixture('weekly');
+  initial.data.workoutScheduleOverrides = [{ workout_day_id: 'day-0', from_date: '2026-12-07', to_date: '2026-12-14' }];
+  const api = await mockTracker(context, { initial });
+  await page.clock.setFixedTime(new Date('2026-12-14T05:00:00Z'));
+  await page.goto('/');
+  const upcoming = page.getByRole('region', { name: 'Lịch sắp tới' });
+  const todayRows = upcoming.getByRole('listitem').filter({ hasText: '14/12' });
+  await expect(todayRows).toHaveCount(2);
+  await expect(todayRows.getByRole('button', { name: 'Tập Push' })).toHaveCount(1);
+  await expect(todayRows.first()).toContainText('Đã dời');
+  await todayRows.first().getByRole('button', { name: 'Tập Push' }).click();
+  await finishWorkout(page);
+  await expect.poll(() => api.current()?.data.workoutHistory.at(-1)?.workout_day_id).toBe('day-0');
+  await page.goto('/');
+  await expect(todayRows).toHaveCount(1);
+  await expect(todayRows.getByRole('button', { name: 'Tập Push' })).toBeVisible();
 });

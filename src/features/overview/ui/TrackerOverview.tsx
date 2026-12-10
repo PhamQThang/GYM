@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTrackerStore } from '../../tracker/model/tracker-store';
-import { calculatePersonalRecords, getTrackerDisplayUser, toLocalDateKey } from '../../tracker/model/analytics';
+import { calculatePersonalRecords, getTrackerDisplayUser, shiftDateKey, toLocalDateKey } from '../../tracker/model/analytics';
+import type { WorkoutScheduleOverride } from '../../tracker/model/types';
 import { summarizeNutritionDay, targetsFromUser } from '../../nutrition/model/meal-planning';
 import { initGlobalAudio } from '../../workout/model/notifications';
 import { getActiveWorkoutProgram } from '../../workout/model/workout-plans';
@@ -10,6 +12,29 @@ import Overview from './Overview';
 import WorkoutScheduleCard from './WorkoutScheduleCard';
 import WeeklySummaryCard from './WeeklySummaryCard';
 import { getWeeklySummary } from '../model/weekly-summary';
+
+function useRefreshAtVietnamMidnight() {
+  const [, setDate] = useState(() => toLocalDateKey(new Date()));
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = () => {
+      const now = new Date();
+      const today = toLocalDateKey(now);
+      const midnight = Date.parse(shiftDateKey(today, 1) + 'T00:00:00+07:00');
+      setDate(today);
+      clearTimeout(timer);
+      timer = setTimeout(refresh, Math.max(1, midnight - now.getTime()));
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+}
 
 export default function TrackerOverview() {
   const navigate = useNavigate();
@@ -29,10 +54,10 @@ export default function TrackerOverview() {
   const activeProgramId = useTrackerStore((s) => s.activeProgramId);
   const activeSession = useTrackerStore((s) => s.activeSession);
   const startWorkout = useTrackerStore((s) => s.startWorkout);
-  const rescheduleWorkoutDay = useTrackerStore((s) => s.rescheduleWorkoutDay);
   const cancelWorkoutReschedule = useTrackerStore((s) => s.cancelWorkoutReschedule);
   const logWeight = useTrackerStore((s) => s.logWeight);
 
+  useRefreshAtVietnamMidnight();
   const now = new Date();
   const today = toLocalDateKey(now);
   const weekly = getWeeklySummary({ user, workoutHistory, setHistory, workoutExercises, meals, mealItems, nutritionPlan, weightLogs }, now);
@@ -55,6 +80,8 @@ export default function TrackerOverview() {
   const schedule = getWorkoutScheduleOverview(program, scheduleData, now);
   const activeDay = activeSession && workoutDays.find(day => day.id === activeSession.workout_day_id);
   const todayDay = activeDay ?? schedule?.rotationDays[0] ?? schedule?.upcoming.find(entry => entry.date === today)?.day ?? null;
+  const workoutCompletedToday = schedule?.mode === 'weekly' && !activeSession && !todayDay
+    && schedule.latest !== undefined && toLocalDateKey(schedule.latest.start_time) === today;
   const todayExercises = todayDay
     ? workoutExercises
         .filter(we => we.workout_day_id === todayDay.id && we.is_active !== false)
@@ -85,6 +112,7 @@ export default function TrackerOverview() {
 
   // ── Hero: Start Workout ──────────────────────────
   const openWorkout = (dayId: string) => {
+    if (toLocalDateKey(new Date()) !== today) return;
     initGlobalAudio();
     startWorkout(dayId);
     navigate(ROUTES.workout);
@@ -100,6 +128,11 @@ export default function TrackerOverview() {
     }
     if (!todayDay || !hasExercisesToday) return;
     openWorkout(todayDay.id);
+  };
+  const confirmMove = (move: WorkoutScheduleOverride) => {
+    const state = useTrackerStore.getState();
+    const currentProgram = getActiveWorkoutProgram(state.programs, state.activeProgramId);
+    return !!previewWorkoutMove(currentProgram, state, move) && state.rescheduleWorkoutDay(move);
   };
 
   return <Overview
@@ -122,11 +155,12 @@ export default function TrackerOverview() {
     onOpenWorkout={handleStartWorkout}
     workoutActionLabel={activeSession ? 'Tiếp tục buổi tập' : !program ? 'Gợi ý giáo án' : undefined}
     workoutEmptyTitle={program ? undefined : 'Chưa có giáo án'}
+    workoutCompletedToday={workoutCompletedToday}
     trackerSummary={<div className={schedule ? 'grid items-start gap-4 lg:grid-cols-2' : undefined}>
       {schedule && <WorkoutScheduleCard key={program?.id} schedule={schedule}
         latestName={schedule.latest?.workout_day_name ?? workoutDays.find(day => day.id === schedule.latest?.workout_day_id)?.name ?? 'Buổi tập'}
         previewMove={move => previewWorkoutMove(program, scheduleData, move, now)}
-        onMove={rescheduleWorkoutDay} onCancelMove={cancelWorkoutReschedule} onStart={activeSession ? undefined : openWorkout} />}
+        onMove={confirmMove} onCancelMove={cancelWorkoutReschedule} onStart={activeSession ? undefined : openWorkout} />}
       <WeeklySummaryCard summary={weekly} exercises={exercises} />
     </div>}
   />;

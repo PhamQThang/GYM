@@ -37,6 +37,7 @@ type OverviewProps = {
   onOpenWorkout: () => void;
   workoutActionLabel?: string;
   workoutEmptyTitle?: string;
+  workoutCompletedToday?: boolean;
   workoutDetails?: { label: string; value: string }[];
   trackerSummary?: ReactNode;
 };
@@ -44,7 +45,7 @@ type OverviewProps = {
 export default function Overview({
   user, programPhase, weightLogs, startWeight: startingWeight, todayDay, workoutHeading, todayExerciseDefs, prMap,
   todayMacros, adherence, mealCalories = [], consumedMealCount = 0, onLogWeight, onOpenNutrition,
-  onOpenWorkout, workoutActionLabel, workoutEmptyTitle, workoutDetails, nutritionActionLabel, cloudWeightRange, trackerSummary,
+  onOpenWorkout, workoutActionLabel, workoutEmptyTitle, workoutCompletedToday, workoutDetails, nutritionActionLabel, cloudWeightRange, trackerSummary,
 }: OverviewProps) {
   const [showWeightModal, setShowWeightModal] = useState(false);
   const todayDateLabel = formatTodayVietnamese();
@@ -56,6 +57,7 @@ export default function Overview({
   );
   const hasExercisesToday = todayExerciseDefs.length > 0;
   const canOpenWorkout = hasExercisesToday || Boolean(workoutActionLabel);
+  const workoutStatusLabel = workoutCompletedToday ? 'Đã tập hôm nay' : 'Ngày Nghỉ';
   const hasNutritionTarget = user.target_calories !== null && user.target_calories > 0;
   const caloriePercent = Math.min(100, Math.max(0, adherence.percentage ?? 0));
   // ── Weight ───────────────────────────────────────
@@ -95,7 +97,7 @@ export default function Overview({
 
       {/* Hero Section */}
       <div className="bg-[var(--color-panel-bg)] rounded-2xl p-8 border border-[var(--color-border)] flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--color-primary)] mb-2">
             <span className="w-1.5 h-1.5 bg-[var(--color-primary)] rounded-full"></span>
             Hệ Thống Trực Tuyến • {todayDateLabel}{programPhase ? ` • ${programPhase}` : ''}
@@ -113,34 +115,32 @@ export default function Overview({
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-          {(onLogWeight || onOpenNutrition) && <div className="flex w-full gap-3">
-            {onLogWeight && <button
-              onClick={() => setShowWeightModal(true)}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[var(--color-card-bg)] border border-[var(--color-border)] hover:bg-[var(--color-card-hover)] px-5 py-3 rounded-xl font-medium transition-colors"
-            >
-              <Scale className="w-4 h-4 text-blue-400" />
-              Ghi Nhận Cân Nặng
-            </button>}
-            {onOpenNutrition && <button
-              onClick={onOpenNutrition}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[var(--color-card-bg)] border border-[var(--color-border)] hover:bg-[var(--color-card-hover)] px-5 py-3 rounded-xl font-medium transition-colors"
-            >
-              <Flame className="w-4 h-4 text-orange-400" />
-              {nutritionActionLabel ?? 'Ghi Nhanh Đồ Ăn'}
-            </button>}
-          </div>}
+        <div className="flex w-full min-w-0 max-w-full flex-wrap items-stretch gap-3 md:w-auto md:justify-end">
+          {onLogWeight && <button
+            onClick={() => setShowWeightModal(true)}
+            className="flex min-w-0 max-w-full flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-3 font-medium transition-colors hover:bg-[var(--color-card-hover)] sm:flex-none"
+          >
+            <Scale className="size-4 shrink-0 text-blue-400" />
+            Ghi Nhận Cân Nặng
+          </button>}
+          {onOpenNutrition && <button
+            onClick={onOpenNutrition}
+            className="flex min-w-0 max-w-full flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-3 font-medium transition-colors hover:bg-[var(--color-card-hover)] sm:flex-none"
+          >
+            <Flame className="size-4 shrink-0 text-orange-400" />
+            {nutritionActionLabel ?? 'Ghi Nhanh Đồ Ăn'}
+          </button>}
           <button
             onClick={onOpenWorkout}
             disabled={!canOpenWorkout}
-            className={`w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3 rounded-xl font-bold transition-colors ${
+            className={`flex w-full min-w-0 max-w-full items-center justify-center gap-2 rounded-xl px-8 py-3 font-bold transition-colors sm:w-auto ${
               canOpenWorkout
                 ? 'bg-[var(--color-primary)] text-black hover:bg-[var(--color-primary-dark)]'
                 : 'bg-[var(--color-card-bg)] text-[var(--color-text-muted)] border border-[var(--color-border)] cursor-not-allowed'
             }`}
           >
-            <Play className={`w-4 h-4 ${canOpenWorkout ? 'fill-black' : ''}`} />
-            {workoutActionLabel ?? (todayDay ? `Bắt Đầu ${todayDay.name}` : 'Ngày Nghỉ')}
+            <Play className={`size-4 shrink-0 ${canOpenWorkout ? 'fill-black' : ''}`} />
+            <span className="[overflow-wrap:anywhere]">{workoutActionLabel ?? (todayDay ? `Bắt Đầu ${todayDay.name}` : workoutStatusLabel)}</span>
           </button>
         </div>
       </div>
@@ -280,7 +280,7 @@ export default function Overview({
               <h4 className="text-xl font-semibold mt-1">{workoutHeading ?? 'Buổi Tập Hôm Nay'}</h4>
             </div>
             <div className={`bg-[var(--color-card-bg)] border border-[var(--color-border)] px-2 py-1 rounded text-xs font-semibold tracking-widest uppercase ${hasExercisesToday ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'}`}>
-              {hasExercisesToday ? 'SẴN SÀNG' : workoutActionLabel ? (todayDay ? 'ĐÃ LÊN LỊCH' : 'CHƯA CÓ LỊCH') : 'NGHỈ'}
+              {hasExercisesToday ? 'SẴN SÀNG' : workoutCompletedToday ? 'ĐÃ TẬP' : workoutActionLabel ? (todayDay ? 'ĐÃ LÊN LỊCH' : 'CHƯA CÓ LỊCH') : 'NGHỈ'}
             </div>
           </CardHeader>
           <div className="mt-2">
@@ -302,8 +302,8 @@ export default function Overview({
               </>
             ) : (
               <>
-                <h3 className="text-2xl font-bold leading-tight text-[var(--color-text-muted)]">{workoutEmptyTitle ?? (workoutActionLabel ? 'Chưa có lịch PT' : 'Ngày Nghỉ')}</h3>
-                <p className="text-xs text-[var(--color-text-muted)] mt-3">Không có lịch tập cho hôm nay</p>
+                <h3 className="text-2xl font-bold leading-tight text-[var(--color-text-muted)]">{workoutEmptyTitle ?? (workoutActionLabel ? 'Chưa có lịch PT' : workoutStatusLabel)}</h3>
+                {!workoutCompletedToday && <p className="text-xs text-[var(--color-text-muted)] mt-3">Không có lịch tập cho hôm nay</p>}
               </>
             )}
           </div>
@@ -318,7 +318,7 @@ export default function Overview({
               }`}
             >
               <Play className={`w-4 h-4 ${canOpenWorkout ? 'fill-black' : ''}`} />
-              {workoutActionLabel ?? (hasExercisesToday ? 'Bắt Đầu' : 'Không Có Lịch')}
+              {workoutActionLabel ?? (hasExercisesToday ? 'Bắt Đầu' : workoutCompletedToday ? workoutStatusLabel : 'Không Có Lịch')}
             </button>
           </div>
         </Card>
@@ -335,12 +335,12 @@ export default function Overview({
               <div>
                 <h3 className="text-lg font-bold">Danh Sách Bài Đang Chờ</h3>
                 <p className="text-xs text-[var(--color-text-muted)]">
-                  {todayDay ? `${todayDay.name} • ${todayExerciseDefs.length} bài tập` : 'Không có lịch tập hôm nay'}
+                  {todayDay ? `${todayDay.name} • ${todayExerciseDefs.length} bài tập` : workoutCompletedToday ? workoutStatusLabel : 'Không có lịch tập hôm nay'}
                 </p>
               </div>
             </div>
             <div className="bg-[var(--color-panel-bg)] border border-[var(--color-border)] px-3 py-1.5 rounded-md text-xs font-semibold text-[var(--color-text-muted)] tracking-widest uppercase">
-              {hasExercisesToday ? 'CHỜ DO THỰC HIỆN' : workoutActionLabel ? 'CHƯA CÓ BÀI' : 'NGÀY NGHỈ'}
+              {hasExercisesToday ? 'CHỜ DO THỰC HIỆN' : workoutCompletedToday ? 'ĐÃ TẬP' : workoutActionLabel ? 'CHƯA CÓ BÀI' : 'NGÀY NGHỈ'}
             </div>
           </div>
 
@@ -349,9 +349,9 @@ export default function Overview({
               <div className="bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-xl p-8 text-center">
                 <Dumbbell className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-3 opacity-40" />
                 <p className="text-sm font-semibold text-[var(--color-text-muted)]">
-                  {todayDay ? 'Chưa có bài tập nào trong lịch hôm nay' : 'Chưa có lịch tập hôm nay'}
+                  {todayDay ? 'Chưa có bài tập nào trong lịch hôm nay' : workoutCompletedToday ? 'Không còn bài tập theo lịch hôm nay' : 'Chưa có lịch tập hôm nay'}
                 </p>
-                {!workoutActionLabel && <p className="text-xs text-[var(--color-text-muted)] mt-1 opacity-60">
+                {!workoutActionLabel && !workoutCompletedToday && <p className="text-xs text-[var(--color-text-muted)] mt-1 opacity-60">
                   Thêm bài tập trong <span className="text-[var(--color-primary)]">Tập Luyện → Lịch Trình</span>
                 </p>}
               </div>

@@ -63,7 +63,8 @@ describe('workout schedule on the overview', () => {
     const result = getWorkoutScheduleOverview(program, input, now);
     expect(result?.missed.find(entry => entry.day.id === 'day-push')).toMatchObject({ date: '2026-12-08', fromDate: '2026-12-07' });
     const override = { ...workoutScheduleOverrides[0]!, to_date: '2027-01-04' };
-    expect(previewWorkoutMove(program, input, override, now)?.upcoming.at(-1)).toMatchObject({ date: '2027-01-04', fromDate: '2026-12-07' });
+    expect(previewWorkoutMove(program, input, override, now)?.upcoming
+      .filter(entry => entry.date === '2027-01-04').map(entry => entry.fromDate)).toEqual(['2026-12-07', '2027-01-04']);
     expect(previewWorkoutMove(program, input, { ...override, to_date: '2026-12-09' }, now)).toBeNull();
     expect(previewWorkoutMove(program, input, { ...override, to_date: '2027-02-30' }, now)).toBeNull();
     expect(previewWorkoutMove(program, input, { ...override, from_date: '2026-12-14' }, now)).toBeNull();

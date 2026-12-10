@@ -31,7 +31,11 @@ export function getWorkoutScheduleOverview(program: WorkoutProgram | undefined, 
   const occurrences: WorkoutOccurrence[] = moved.filter(entry => entry.to_date >= windowStart).map(entry => ({
     day: available.get(entry.workout_day_id)!, fromDate: entry.from_date, date: entry.to_date,
   }));
+  const dates = new Set(moved.filter(entry => entry.to_date > windowEnd).map(entry => entry.to_date));
   for (let date = windowStart; date <= windowEnd; date = shiftDateKey(date, 1)) {
+    dates.add(date);
+  }
+  for (const date of dates) {
     const weekday = getWorkoutDateWeekday(date);
     for (const day of days) {
       if (day.day_of_week === weekday && !movedSources.has(occurrenceKey(day.id, date))) {

@@ -9,7 +9,7 @@ type FixtureOptions = { foods?: object[]; initial?: PersonalTrackerBackup };
 export async function mockTracker(context: BrowserContext, { foods = [], initial }: FixtureOptions = {}) {
   let saved: { revision: number; payload: PersonalTrackerBackup } | null = initial ? { revision: 1, payload: initial } : null;
   let offlineWriter: Page | null = null;
-  const expires = Math.floor(new Date('2026-12-10T05:00:00Z').getTime() / 1000);
+  const expires = Math.floor(new Date('2027-01-10T05:00:00Z').getTime() / 1000);
   const authUser = { id: owner, email: 'tracker@example.test', email_confirmed_at: '2026-12-08T04:00:00Z', aud: 'authenticated', user_metadata: {} };
   const fixtureToken = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ sub: owner, exp: expires })).toString('base64url'), 'fixture'].join('.');
   await context.addInitScript(({ user, token, expiresAt }) => {

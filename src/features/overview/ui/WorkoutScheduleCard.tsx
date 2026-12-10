@@ -29,6 +29,10 @@ export default function WorkoutScheduleCard({ schedule, latestName, previewMove,
   const move = draft && { workout_day_id: draft.occurrence.day.id, from_date: draft.occurrence.fromDate, to_date: draft.target };
   const preview = move && previewMove(move);
   const { latest, missed, upcoming, rotationDays, mode, today } = schedule;
+  const firstToday = new Map<string, WorkoutOccurrence>();
+  for (const entry of upcoming) {
+    if (entry.date === today && !firstToday.has(entry.day.id)) firstToday.set(entry.day.id, entry);
+  }
 
   return <section aria-labelledby="workout-schedule-heading" className="min-w-0">
     <Card className="h-full space-y-4 p-4 sm:p-6">
@@ -100,17 +104,22 @@ export default function WorkoutScheduleCard({ schedule, latestName, previewMove,
         <section aria-label="Lịch sắp tới">
           <h3 className="text-sm font-semibold">Lịch sắp tới</h3>
           {upcoming.length ? <ul className="mt-2 divide-y divide-[var(--color-border)]">
-            {upcoming.map(entry => <li key={keyFor(entry)} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                <span className={muted}><DayLabel date={entry.date} /> · </span>{entry.day.name}
-                {entry.fromDate !== entry.date && <span className="ml-2 text-xs text-[var(--color-primary)]">Đã dời từ <DayLabel date={entry.fromDate} /></span>}
-              </span>
-              {(entry.date === today && onStart || entry.fromDate !== entry.date) && <span className="flex flex-wrap items-center gap-2">
-                {entry.date === today && onStart && <button type="button" className={button} onClick={() => onStart(entry.day.id)}>Tập {entry.day.name}</button>}
-                {entry.fromDate !== entry.date && <button type="button" className={button} aria-label={`Hủy dời ${entry.day.name}`}
-                  onClick={() => { onCancelMove(entry.day.id, entry.fromDate); setMessage(`Đã hủy dời ${entry.day.name}.`); }}>Hủy dời</button>}
-              </span>}
-            </li>)}
+            {upcoming.map(entry => {
+              const moved = entry.fromDate !== entry.date;
+              const canStart = onStart && firstToday.get(entry.day.id) === entry;
+              return <li key={keyFor(entry)} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span className={muted}><DayLabel date={entry.date} /> · </span>{entry.day.name}
+                  {moved && <span className="ml-2 text-xs text-[var(--color-primary)]">Đã dời từ <DayLabel date={entry.fromDate} /></span>}
+                  {entry.date === today && onStart && !canStart && <span className={`ml-2 text-xs ${muted}`}>Tập sau lượt trước</span>}
+                </span>
+                {(canStart || moved) && <span className="flex flex-wrap items-center gap-2">
+                  {canStart && <button type="button" className={button} onClick={() => onStart(entry.day.id)}>Tập {entry.day.name}</button>}
+                  {moved && <button type="button" className={button} aria-label={`Hủy dời ${entry.day.name}`}
+                    onClick={() => { onCancelMove(entry.day.id, entry.fromDate); setMessage(`Đã hủy dời ${entry.day.name}.`); }}>Hủy dời</button>}
+                </span>}
+              </li>;
+            })}
           </ul> : <p className={`mt-2 text-sm ${muted}`}>Chưa có buổi tập trong 7 ngày tới.</p>}
         </section>
       </>}
