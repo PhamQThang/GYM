@@ -52,8 +52,8 @@ function getRepImprovements(sessions: WorkoutSession[], data: WeeklyData, fromDa
 }
 
 function getMealLogCoverage(data: WeeklyData, weekDates: Set<string>) {
-  const meals = data.meals.filter(meal => meal.user_id === data.user.id && weekDates.has(meal.date));
-  const byId = new Map(meals.map(meal => [meal.id, meal]));
+  const meals = data.meals.filter(meal => meal.user_id === data.user.id);
+  const ownedMealIds = new Set(meals.map(meal => meal.id));
   const loggedDates = new Set<string>();
   const plannedIds = new Set<string>();
   const pendingIds = new Set<string>();
@@ -67,13 +67,14 @@ function getMealLogCoverage(data: WeeklyData, weekDates: Set<string>) {
     }
   }
   for (const item of data.mealItems) {
-    const meal = byId.get(item.meal_id);
-    if (meal && item.logged_at && Number.isFinite(Date.parse(item.logged_at)) && toLocalDateKey(item.logged_at) === meal.date) {
-      loggedDates.add(meal.date);
+    if (!ownedMealIds.has(item.meal_id)) continue;
+    if (item.logged_at && Number.isFinite(Date.parse(item.logged_at))) {
+      const loggedDate = toLocalDateKey(item.logged_at);
+      if (weekDates.has(loggedDate)) loggedDates.add(loggedDate);
     }
     if (item.allocation_meal_id) plannedIds.add(item.allocation_meal_id);
   }
-  const planned = meals.filter(meal => plannedIds.has(meal.id));
+  const planned = meals.filter(meal => weekDates.has(meal.date) && plannedIds.has(meal.id));
   const handled = planned.filter(meal => !pendingIds.has(meal.id) || meal.status === 'SKIPPED' || meal.status === 'MISSING').length;
   return { daysWithMealLogs: loggedDates.size, plannedMeals: { handled, total: planned.length } };
 }

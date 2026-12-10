@@ -158,3 +158,41 @@ test('giữ bản nháp meal prep khi mất mạng và khi hai tab ghi khác nha
   await expect(mealCard(other, 'Bữa trưa')).toContainText('Đã ghi');
   expect(api.current()?.data.mealItems).toHaveLength(2);
 });
+
+test('chuyển ngày dinh dưỡng qua nửa đêm và giữ ngày cũ khi người dùng chọn ghi bù', async ({ page, context }) => {
+  const api = await mockTracker(context, { foods });
+  await page.clock.install({ time: new Date('2026-12-09T16:50:00Z') });
+  await page.goto('/nutrition');
+  await page.getByRole('button', { name: 'Dùng meal plan 3 bữa' }).click();
+  await expect.poll(() => api.current()?.data.nutritionPlan.days[today]).toBeTruthy();
+  const date = page.getByLabel('Ngày dinh dưỡng');
+  await expect(date).toHaveValue(today);
+  await page.clock.fastForward(10 * 60 * 1000);
+  await expect(date).toHaveValue('2026-12-10');
+  await mealCard(page, 'Bữa sáng').getByRole('button', { name: 'Ăn đúng kế hoạch' }).click();
+  await expect.poll(() => api.current()?.data.mealItems.map(item => item.meal_id)).toEqual([
+    'prep-template-0-2026-12-10', 'prep-template-0-2026-12-10',
+  ]);
+  await date.fill(today);
+  await page.clock.fastForward(24 * 60 * 60 * 1000);
+  await expect(date).toHaveValue(today);
+  await expect(mealCard(page, 'Bữa sáng').getByRole('button', { name: 'Ghi bù theo kế hoạch' })).toBeVisible();
+  await page.getByRole('button', { name: 'Hôm nay', exact: true }).click();
+  await expect(date).toHaveValue('2026-12-11');
+});
+
+test('giữ món đang nhập qua nửa đêm đến khi đóng biểu mẫu', async ({ page, context }) => {
+  await mockTracker(context, { foods });
+  await page.clock.install({ time: new Date('2026-12-09T16:50:00Z') });
+  await page.goto('/nutrition');
+  await page.getByRole('button', { name: 'Dùng meal plan 3 bữa' }).click();
+  await mealCard(page, 'Bữa sáng').getByRole('button', { name: 'Sửa lượng ăn' }).click();
+  const grams = page.getByRole('textbox', { name: /Số gam Cơm trắng/ });
+  await grams.fill('123');
+
+  await page.clock.fastForward(10 * 60 * 1000);
+  await expect(page.getByLabel('Ngày dinh dưỡng')).toHaveValue(today);
+  await expect(grams).toHaveValue('123');
+  await page.getByRole('button', { name: 'Huỷ', exact: true }).click();
+  await expect(page.getByLabel('Ngày dinh dưỡng')).toHaveValue('2026-12-10');
+});

@@ -8,7 +8,14 @@ import { findLastSessionSets } from './workout-rep-history';
 import { getPlannedSetCounts } from './workout-adherence';
 import { suggestStarterPlan, type StarterPlanPreferences } from './starter-plan';
 import { isValidSetInput, isValidWorkoutPlan } from './workout-validation';
-import { getProgramDays, getSessionExerciseId, getWorkoutDateWeekday, getWorkoutFallbackExercise, shouldArchiveWorkoutProgram } from './workout-plans';
+import { getActiveWorkoutProgram, getProgramDays, getSessionExerciseId, getWorkoutFallbackExercise, shouldArchiveWorkoutProgram } from './workout-plans';
+import { getWorkoutCancelMoveOverrides, getWorkoutMoveOverrides } from './workout-schedule';
+
+function restartWeeklySchedule(days: WorkoutDay[], programId: string) {
+  const scheduleFrom = toLocalDateKey(new Date());
+  return days.map(day => day.program_id === programId
+    ? { ...day, schedule_from_date: scheduleFrom, is_modified: true } : day);
+}
 
 export interface WorkoutState {
   exercises: Exercise[];
@@ -73,7 +80,7 @@ export interface WorkoutState {
   setWorkoutDayArchived: (dayId: string, archived: boolean) => void;
   setWorkoutScheduleMode: (programId: string, mode: WorkoutScheduleMode) => void;
   rescheduleWorkoutDay: (override: WorkoutScheduleOverride) => boolean;
-  cancelWorkoutReschedule: (dayId: string, fromDate: string) => void;
+  cancelWorkoutReschedule: (dayId: string, fromDate: string) => boolean;
 
   addExerciseToDay: (dayId: string, details: Partial<WorkoutExercise> & { exercise_id: string }) => void;
   removeExerciseFromDay: (workoutExerciseId: string) => void;
@@ -204,23 +211,17 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
 
   loadPlannedSets: (we) => {
       const { activeSession, activeSets } = get();
-      if (!activeSession) return;
+      if (activeSession?.status !== 'IN_PROGRESS') return;
 
       if (activeSession.loaded_planned_exercises?.includes(we.id)) return;
 
     const exerciseId = getSessionExerciseId(activeSession, we);
-    const historicalSets = get().getLastSessionSets(exerciseId, we.id);
+    const historicalSets = new Map(get().getLastSessionSets(exerciseId, we.id).map(set => [set.set_number, set]));
     const plannedCounts = activeSession.planned_set_counts;
     const plannedCount = plannedCounts && Object.hasOwn(plannedCounts, we.id) ? plannedCounts[we.id] : undefined;
 
     const newSets: WorkoutSet[] = Array.from({ length: plannedCount ?? we.planned_sets }).map((_, idx) => {
-      let weight = 0;
-      let reps = we.rep_range_max;
-
-      if (historicalSets.length > idx && historicalSets[idx]) {
-         weight = historicalSets[idx].weight;
-         reps = historicalSets[idx].reps;
-      }
+      const previous = historicalSets.get(idx + 1);
 
       return {
         id: 'set-' + crypto.randomUUID(),
@@ -229,8 +230,8 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
         ...(exerciseId !== we.exercise_id ? { exercise_id: exerciseId } : {}),
         ...(plannedCounts && plannedCount === undefined ? { is_extra: true } : {}),
         set_number: idx + 1,
-        weight,
-        reps,
+        weight: previous?.weight ?? 0,
+        reps: previous?.reps ?? we.rep_range_max,
         status: 'PLANNED'
       };
     });
@@ -281,7 +282,7 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
   // Set Mutations
   addSet: (workoutExerciseId) => {
       const { activeSession, activeSets, workoutExercises } = get();
-      if (!activeSession) return;
+      if (activeSession?.status !== 'IN_PROGRESS') return;
       const plan = workoutExercises.find(entry => entry.id === workoutExerciseId);
       const exerciseId = plan && getSessionExerciseId(activeSession, plan);
 
@@ -333,6 +334,7 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
 
     removeSet: (setId) => {
       const state = get();
+      if (state.activeSession?.status !== 'IN_PROGRESS') return;
       const targetSet = state.activeSets.find(s => s.id === setId);
       if (!targetSet) return;
       const filtered = state.activeSets.filter(s => s.id !== setId);
@@ -348,7 +350,7 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
 
   duplicateSet: (setId) => {
     const { activeSession, activeSets } = get();
-    if (!activeSession) return;
+    if (activeSession?.status !== 'IN_PROGRESS') return;
 
     const setToDup = activeSets.find(s => s.id === setId);
     if (!setToDup) return;
@@ -366,9 +368,9 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
     set({ activeSets: [...activeSets, newSet] });
   },
 
-  updateSet: (setId, weight, reps) => set((state) => !isValidSetInput(weight, reps) ? state : ({
+  updateSet: (setId, weight, reps) => set((state) => state.activeSession?.status !== 'IN_PROGRESS' || !isValidSetInput(weight, reps) ? state : ({
     activeSets: state.activeSets.map(s =>
-      s.id === setId ? { ...s, weight, reps } : s
+      s.id === setId && s.status !== 'COMPLETED' ? { ...s, weight, reps } : s
     )
   })),
 
@@ -376,7 +378,7 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
     if (get().activeSession?.status !== 'IN_PROGRESS') return;
     const { workoutExercises, activeSets: currentSets } = get();
     const setToComplete = currentSets.find(s => s.id === setId);
-    if (!setToComplete || !isValidSetInput(setToComplete.weight, setToComplete.reps)) return;
+    if (!setToComplete || setToComplete.status === 'COMPLETED' || !isValidSetInput(setToComplete.weight, setToComplete.reps)) return;
 
     // Resolve the real exercise_id via workout_exercise mapping
     const weConfig = workoutExercises.find(we => we.id === setToComplete.workout_exercise_id);
@@ -394,9 +396,9 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
   },
 
   uncompleteSet: (setId) => {
-    set((state) => ({
+    set((state) => state.activeSession?.status !== 'IN_PROGRESS' ? state : ({
       activeSets: state.activeSets.map(s =>
-        s.id === setId ? { ...s, status: 'PLANNED' } : s
+        s.id === setId && s.status === 'COMPLETED' ? { ...s, status: 'PLANNED' } : s
       )
     }));
   },
@@ -429,9 +431,10 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
       id: programId, name: plan.name, phase: plan.phase, description: 'Giáo án gợi ý',
       schedule_mode: 'rotation', is_system: false, is_modified: true,
     };
+    const scheduleFrom = toLocalDateKey(new Date());
     const days: WorkoutDay[] = plan.days.map(({ name, focus, notes, day_of_week }, index) => ({
       id: 'wd-' + crypto.randomUUID(), program_id: programId, order_index: index,
-      name, focus, notes, day_of_week, is_active: true, is_system: false, is_modified: true,
+      name, focus, notes, day_of_week, schedule_from_date: scheduleFrom, is_active: true, is_system: false, is_modified: true,
     }));
     const firstDay = days[0];
     if (!firstDay) return;
@@ -461,9 +464,11 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
     const copiedDays: WorkoutDay[] = [];
     const copiedExercises: WorkoutExercise[] = [];
     if (source) {
+      const scheduleFrom = toLocalDateKey(new Date());
       for (const day of getProgramDays(workoutDays, source.id)) {
         const dayId = 'wd-' + crypto.randomUUID();
-        copiedDays.push({ ...day, id: dayId, program_id: id, order_index: copiedDays.length, is_system: false, is_modified: true });
+        copiedDays.push({ ...day, id: dayId, program_id: id, order_index: copiedDays.length,
+          schedule_from_date: scheduleFrom, is_system: false, is_modified: true });
         copiedExercises.push(...copyDayExercises(workoutExercises, day.id, dayId));
       }
     }
@@ -481,33 +486,47 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
       ? { ...program, name: name.trim(), is_modified: true } : program),
   })),
 
-  selectWorkoutProgram: (programId) => set((state) => state.programs.some(program => program.id === programId && !program.is_archived)
-    ? { activeProgramId: programId } : state),
+  selectWorkoutProgram: (programId) => set((state) => {
+    const program = state.programs.find(entry => entry.id === programId && !entry.is_archived);
+    if (!program) return state;
+    return {
+      activeProgramId: programId,
+      ...(getActiveWorkoutProgram(state.programs, state.activeProgramId)?.id === programId ? {}
+        : { workoutDays: restartWeeklySchedule(state.workoutDays, programId) }),
+    };
+  }),
 
   removeWorkoutProgram: (programId) => set((state) => {
     const program = state.programs.find(entry => entry.id === programId);
     if (!program) return state;
     const activeProgramId = state.activeProgramId === programId ? null : state.activeProgramId;
-    if (shouldArchiveWorkoutProgram(program, state.workoutDays, state.workoutHistory, state.activeSession)) {
-      return {
-        programs: state.programs.map(entry => entry.id === programId ? { ...entry, is_archived: true, is_modified: true } : entry),
-        activeProgramId,
-      };
-    }
+    const archive = shouldArchiveWorkoutProgram(program, state.workoutDays, state.workoutHistory, state.activeSession);
+    const programs = archive
+      ? state.programs.map(entry => entry.id === programId ? { ...entry, is_archived: true, is_modified: true } : entry)
+      : state.programs.filter(entry => entry.id !== programId);
+    const previous = getActiveWorkoutProgram(state.programs, state.activeProgramId);
+    const next = getActiveWorkoutProgram(programs, activeProgramId);
+    const workoutDays = next && next.id !== previous?.id ? restartWeeklySchedule(state.workoutDays, next.id) : state.workoutDays;
+    if (archive) return { programs, activeProgramId, workoutDays };
+
     const dayIds = new Set(getProgramDays(state.workoutDays, programId, true).map(day => day.id));
     return {
-      programs: state.programs.filter(entry => entry.id !== programId),
-      workoutDays: state.workoutDays.filter(day => !dayIds.has(day.id)),
+      programs,
+      workoutDays: workoutDays.filter(day => !dayIds.has(day.id)),
       workoutExercises: state.workoutExercises.filter(exercise => !dayIds.has(exercise.workout_day_id)),
       workoutScheduleOverrides: state.workoutScheduleOverrides.filter(entry => !dayIds.has(entry.workout_day_id)),
       activeProgramId,
     };
   }),
 
-  restoreWorkoutProgram: (programId) => set((state) => ({
-    programs: state.programs.map(program => program.id === programId
-      ? { ...program, is_archived: false, is_modified: true } : program),
-  })),
+  restoreWorkoutProgram: (programId) => set((state) => {
+    if (!state.programs.some(program => program.id === programId && program.is_archived)) return state;
+    return {
+      programs: state.programs.map(program => program.id === programId
+        ? { ...program, is_archived: false, is_modified: true } : program),
+      workoutDays: restartWeeklySchedule(state.workoutDays, programId),
+    };
+  }),
 
   addWorkoutDay: (programId, fields) => set((state) => {
     if (!validDayFields(fields) || !state.programs.some(program => program.id === programId && !program.is_archived)) return state;
@@ -515,7 +534,8 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
     const lastOrder = order.at(-1)?.order_index ?? order.length - 1;
     return { workoutDays: [...state.workoutDays, {
       ...fields, name: fields.name.trim(), id: 'wd-' + crypto.randomUUID(), program_id: programId,
-      order_index: lastOrder + 1, is_active: true, is_system: false, is_modified: true,
+      order_index: lastOrder + 1, schedule_from_date: toLocalDateKey(new Date()),
+      is_active: true, is_system: false, is_modified: true,
     }] };
   }),
 
@@ -523,8 +543,10 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
     const day = state.workoutDays.find(entry => entry.id === dayId);
     if (!day || !validDayFields(fields)) return state;
     const name = fields.name.trim();
+    const scheduleFrom = day.day_of_week === fields.day_of_week ? day.schedule_from_date : toLocalDateKey(new Date());
     return {
-      workoutDays: state.workoutDays.map(entry => entry.id === dayId ? { ...entry, ...fields, name, is_modified: true } : entry),
+      workoutDays: state.workoutDays.map(entry => entry.id === dayId
+        ? { ...entry, ...fields, name, schedule_from_date: scheduleFrom, is_modified: true } : entry),
       ...(day.name === name ? {} : {
         workoutHistory: state.workoutHistory.map(session => session.workout_day_id === dayId && !session.workout_day_name
           ? { ...session, workout_day_name: day.name } : session),
@@ -540,7 +562,8 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
     const id = 'wd-' + crypto.randomUUID();
     return {
       workoutDays: [...state.workoutDays, {
-        ...source, id, name: source.name + ' (bản sao)', order_index: lastOrder + 1, is_system: false, is_modified: true,
+        ...source, id, name: source.name + ' (bản sao)', order_index: lastOrder + 1,
+        schedule_from_date: toLocalDateKey(new Date()), is_system: false, is_modified: true,
       }],
       workoutExercises: [...state.workoutExercises, ...copyDayExercises(state.workoutExercises, dayId, id)],
     };
@@ -564,34 +587,36 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
 
   setWorkoutDayArchived: (dayId, archived) => set((state) => ({
     workoutDays: state.workoutDays.map(day => day.id === dayId
-      ? { ...day, is_active: !archived, is_modified: true } : day),
+      ? { ...day, is_active: !archived, is_modified: true,
+        ...(!archived && !day.is_active ? { schedule_from_date: toLocalDateKey(new Date()) } : {}),
+      } : day),
   })),
 
-  setWorkoutScheduleMode: (programId, mode) => set((state) => ({
-    programs: state.programs.map(program => program.id === programId && !program.is_archived
-      ? { ...program, schedule_mode: mode, is_modified: true } : program),
-  })),
+  setWorkoutScheduleMode: (programId, mode) => set((state) => {
+    const program = state.programs.find(entry => entry.id === programId && !entry.is_archived);
+    if (!program || (program.schedule_mode ?? 'weekly') === mode) return state;
+    return {
+      programs: state.programs.map(entry => entry.id === programId ? { ...entry, schedule_mode: mode, is_modified: true } : entry),
+      ...(mode === 'weekly' ? { workoutDays: restartWeeklySchedule(state.workoutDays, programId) } : {}),
+    };
+  }),
 
   rescheduleWorkoutDay: (override) => {
-    const { workoutDays, programs, workoutScheduleOverrides } = get();
-    const day = workoutDays.find(entry => entry.id === override.workout_day_id && entry.is_active !== false);
-    const program = programs.find(entry => entry.id === day?.program_id && !entry.is_archived);
-    const sameOccurrence = (entry: WorkoutScheduleOverride) =>
-      entry.workout_day_id === override.workout_day_id && entry.from_date === override.from_date;
-    if (!day || !program || program.schedule_mode === 'rotation'
-      || (getWorkoutDateWeekday(override.from_date) !== day.day_of_week && !workoutScheduleOverrides.some(sameOccurrence))
-      || getWorkoutDateWeekday(override.to_date) === undefined || override.to_date < toLocalDateKey(new Date())
-      || override.to_date === override.from_date) return false;
-    set({ workoutScheduleOverrides: [
-      ...workoutScheduleOverrides.filter(entry => !sameOccurrence(entry)),
-      override,
-    ] });
+    const state = get();
+    const day = state.workoutDays.find(entry => entry.id === override.workout_day_id);
+    const program = state.programs.find(entry => entry.id === day?.program_id);
+    const workoutScheduleOverrides = getWorkoutMoveOverrides(program, state, override);
+    if (!workoutScheduleOverrides) return false;
+    set({ workoutScheduleOverrides });
     return true;
   },
 
-  cancelWorkoutReschedule: (dayId, fromDate) => set((state) => ({
-    workoutScheduleOverrides: state.workoutScheduleOverrides.filter(entry => entry.workout_day_id !== dayId || entry.from_date !== fromDate),
-  })),
+  cancelWorkoutReschedule: (dayId, fromDate) => {
+    const workoutScheduleOverrides = getWorkoutCancelMoveOverrides(get(), dayId, fromDate);
+    if (!workoutScheduleOverrides) return false;
+    set({ workoutScheduleOverrides });
+    return true;
+  },
 
   addExerciseToDay: (dayId, details) => set((state) => {
     const activeForDay = state.workoutExercises
@@ -627,7 +652,11 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
     });
 
     return {
-      workoutExercises: [...updatedExercises, newExercise]
+      workoutExercises: [...updatedExercises, newExercise],
+      ...(activeForDay.length ? {} : {
+        workoutDays: state.workoutDays.map(day => day.id === dayId
+          ? { ...day, schedule_from_date: toLocalDateKey(new Date()), is_modified: true } : day),
+      }),
     };
   }),
 

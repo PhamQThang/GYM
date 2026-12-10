@@ -56,6 +56,7 @@ export interface WorkoutDay {
   program_id: string;
   name: string;
   day_of_week: number;
+  schedule_from_date?: string;
   order_index?: number;
   is_active: boolean;
   focus: string;

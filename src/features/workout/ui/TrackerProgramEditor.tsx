@@ -225,7 +225,7 @@ function ScheduleControls({ program, days }: { program: WorkoutProgram; days: Wo
           <form className="grid gap-2 sm:grid-cols-3" onSubmit={event => {
             event.preventDefault();
             if (!reschedule({ workout_day_id: selectedDay.id, from_date: fromDate, to_date: toDate })) {
-              setError('Chọn ngày gốc đúng thứ của buổi và một ngày mới từ hôm nay.');
+              setError('Buổi đã ghi hoặc đang tập được giữ nguyên. Chọn một buổi chưa ghi theo lịch và ngày mới hợp lệ.');
               return;
             }
             setFromDate('');
@@ -251,7 +251,8 @@ function ScheduleControls({ program, days }: { program: WorkoutProgram; days: Wo
           {upcoming.map(entry => (
             <div key={entry.workout_day_id + entry.from_date} className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span>{days.find(day => day.id === entry.workout_day_id)?.name} · {entry.from_date} → {entry.to_date}</span>
-              <button type="button" className={secondaryButton} onClick={() => cancel(entry.workout_day_id, entry.from_date)}>Hủy dời</button>
+              <button type="button" className={secondaryButton} onClick={() =>
+                setError(cancel(entry.workout_day_id, entry.from_date) ? '' : 'Buổi đã ghi hoặc đang tập được giữ nguyên.')}>Hủy dời</button>
             </div>
           ))}
         </details>

@@ -13,7 +13,7 @@ const fixedTime = new Date('2026-12-09T05:00:00Z');
 
 function workoutFixture(): PersonalTrackerBackup {
   const flags = { is_system: false, is_modified: true };
-  const sessions: WorkoutSession[] = [4, 5, 6, 7, 8].map(date => ({
+  const sessions: WorkoutSession[] = [3, 4, 5, 6, 7, 8].map(date => ({
     id: 'history-' + date,
     user_id: owner,
     workout_day_id: dayId,
@@ -24,6 +24,7 @@ function workoutFixture(): PersonalTrackerBackup {
     ...(date === 7 && { exercise_substitutions: { [slotId]: fallbackId } }),
   }));
   const sets: WorkoutSet[] = [
+    { weight: 8.03, reps: 8 },
     { weight: 0, reps: 6 },
     { weight: 50, reps: 10 },
     { weight: 52.5, reps: 7 },
@@ -60,6 +61,41 @@ function workoutFixture(): PersonalTrackerBackup {
     },
   };
 }
+
+test('trở lại bước xem và lưu khi mở lại một buổi đã kết thúc', async ({ page, context }) => {
+  const api = await mockTracker(context, { initial: workoutFixture() });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/workout');
+  await page.getByRole('button', { name: /Push/ }).click();
+  await page.getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Kết Thúc Tập' }).click();
+  await expect.poll(() => api.current()?.data.activeSession?.status).toBe('REVIEWING');
+
+  await page.goto('/');
+  await page.getByRole('button', { name: /Tiếp tục buổi tập|Xem lại buổi tập/ }).first().click();
+  const save = page.getByRole('button', { name: 'Lưu buổi tập' });
+  await expect(save).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' })).toBeHidden();
+  await save.click();
+  await expect(page.getByRole('button', { name: 'Xem Lịch Sử' })).toBeVisible();
+  await expect.poll(() => api.current()?.data.setHistory.at(-1)).toMatchObject({ weight: 50, reps: 8 });
+});
+
+test('nút tăng tạ giữ số thập phân và lịch sử đúng mức', async ({ page, context }) => {
+  const api = await mockTracker(context, { initial: workoutFixture() });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/workout');
+  await page.getByRole('button', { name: /Push/ }).click();
+  const weight = page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' });
+  await weight.fill('5.53');
+  await page.getByRole('button', { name: 'Tăng tạ 2.5 kg' }).click();
+  await expect(weight).toHaveValue('8.03');
+  await expect(page.getByText('8,03 kg · tốt nhất 8 rep')).toBeVisible();
+  await expect.poll(() => api.current()?.data.activeSets[0]?.weight).toBe(8.03);
+  await page.reload();
+  await expect(weight).toHaveValue('8.03');
+  await expect(page.getByText('8,03 kg · tốt nhất 8 rep')).toBeVisible();
+});
 
 test('cập nhật lịch sử từ Supabase khi đang sửa tạ', async ({ page, context }) => {
   const api = await mockTracker(context, { initial: workoutFixture() });

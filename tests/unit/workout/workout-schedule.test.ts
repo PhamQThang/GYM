@@ -46,6 +46,20 @@ describe('workout schedule on the overview', () => {
     expect(wednesday?.upcoming[0]?.day.id).toBe('day-pull');
   });
 
+  it('recognizes missed occurrences after a dated schedule starts, including before its first completed workout', () => {
+    const workoutDays = schedule.workoutDays.map(day => ({
+      ...day, schedule_from_date: day.id === 'day-push' ? '2026-12-07' : '2026-12-10',
+    }));
+    const result = getWorkoutScheduleOverview(program, { ...schedule, workoutDays, workoutHistory: [], setHistory: [] }, now);
+    expect(result?.missed.map(entry => [entry.day.id, entry.date])).toEqual([['day-push', '2026-12-07']]);
+  });
+
+  it('does not mark a new weekday as missed before that schedule took effect', () => {
+    const workoutDays = schedule.workoutDays.map(day => day.id === 'day-pull' ? { ...day, schedule_from_date: '2026-12-10' } : day);
+    const result = getWorkoutScheduleOverview(program, { ...schedule, workoutDays }, now);
+    expect(result?.missed.map(entry => entry.day.id)).toEqual(['day-push']);
+  });
+
   it('previews a single move into a day with another workout and preserves later occurrences', () => {
     const preview = previewWorkoutMove(program, schedule, { workout_day_id: 'day-push', from_date: '2026-12-07', to_date: '2026-12-11' }, now);
     expect(preview?.missed.map(entry => entry.day.id)).toEqual(['day-pull']);

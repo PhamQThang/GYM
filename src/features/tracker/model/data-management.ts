@@ -153,7 +153,7 @@ const collectionSchemas = {
   programs: schema({ id, name: id, phase: text, description: text, is_archived: optional(boolean),
     schedule_mode: optional(oneOf('weekly', 'rotation')), ...flags }),
   workoutDays: schema({ id, program_id: id, name: id, day_of_week: integer, order_index: optional(integer),
-    is_active: boolean, focus: text, notes: text, ...flags }),
+    schedule_from_date: optional(date), is_active: boolean, focus: text, notes: text, ...flags }),
   workoutExercises: schema({ id, workout_day_id: id, exercise_id: id, fallback_exercise_id: optional(id), order_index: integer,
     planned_sets: positiveInteger, rep_range_min: integer, rep_range_max: integer, rest_seconds: number,
     progression_increment_kg: optional(progressionIncrement), notes: text, is_active: optional(boolean), ...flags }),

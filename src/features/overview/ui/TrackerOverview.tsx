@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTrackerStore } from '../../tracker/model/tracker-store';
-import { calculatePersonalRecords, getTrackerDisplayUser, shiftDateKey, toLocalDateKey } from '../../tracker/model/analytics';
+import { calculatePersonalRecords, getTrackerDisplayUser, toLocalDateKey } from '../../tracker/model/analytics';
 import type { WorkoutScheduleOverride } from '../../tracker/model/types';
 import { summarizeNutritionDay, targetsFromUser } from '../../nutrition/model/meal-planning';
 import { initGlobalAudio } from '../../workout/model/notifications';
@@ -13,30 +12,7 @@ import WorkoutScheduleCard from './WorkoutScheduleCard';
 import WeeklySummaryCard from './WeeklySummaryCard';
 import { getWeeklySummary } from '../model/weekly-summary';
 
-function useRefreshAtVietnamMidnight() {
-  const [, setDate] = useState(() => toLocalDateKey(new Date()));
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const refresh = () => {
-      const now = new Date();
-      const today = toLocalDateKey(now);
-      const midnight = Date.parse(shiftDateKey(today, 1) + 'T00:00:00+07:00');
-      setDate(today);
-      clearTimeout(timer);
-      timer = setTimeout(refresh, Math.max(1, midnight - now.getTime()));
-    };
-    refresh();
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, []);
-}
-
-export default function TrackerOverview() {
+export default function TrackerOverview({ today }: { today: string }) {
   const navigate = useNavigate();
   const user = useTrackerStore((s) => s.user);
   const mealItems = useTrackerStore((s) => s.mealItems);
@@ -57,9 +33,7 @@ export default function TrackerOverview() {
   const cancelWorkoutReschedule = useTrackerStore((s) => s.cancelWorkoutReschedule);
   const logWeight = useTrackerStore((s) => s.logWeight);
 
-  useRefreshAtVietnamMidnight();
   const now = new Date();
-  const today = toLocalDateKey(now);
   const weekly = getWeeklySummary({ user, workoutHistory, setHistory, workoutExercises, meals, mealItems, nutritionPlan, weightLogs }, now);
   const nutrition = summarizeNutritionDay({ mealTemplates, meals, mealItems, nutritionPlan }, today, targetsFromUser(user));
   const todayMacros = {
@@ -136,11 +110,13 @@ export default function TrackerOverview() {
   };
 
   return <Overview
+    today={today}
     user={{ ...getTrackerDisplayUser(user), target_calories: nutrition.target.calories, target_protein: nutrition.target.protein,
       target_carbs: nutrition.target.carbs, target_fat: nutrition.target.fat }}
     programPhase={program?.phase ?? null}
     weightLogs={weightLogs}
     startWeight={weightLogs[0]?.weight ?? null}
+    weekWeightDelta={weekly.weightDelta}
     todayDay={todayDay}
     workoutHeading={program?.schedule_mode === 'rotation' ? 'Buổi tập kế tiếp' : undefined}
     todayExerciseDefs={todayExerciseDefs}
@@ -153,7 +129,8 @@ export default function TrackerOverview() {
     onOpenNutrition={() => navigate(ROUTES.nutrition)}
     nutritionActionLabel={nutrition.pendingMeals.length ? 'Xem phần ăn còn lại' : undefined}
     onOpenWorkout={handleStartWorkout}
-    workoutActionLabel={activeSession ? 'Tiếp tục buổi tập' : !program ? 'Gợi ý giáo án' : undefined}
+    workoutActionLabel={activeSession ? activeSession.status === 'REVIEWING' ? 'Xem lại buổi tập' : 'Tiếp tục buổi tập'
+      : !program ? 'Gợi ý giáo án' : undefined}
     workoutEmptyTitle={program ? undefined : 'Chưa có giáo án'}
     workoutCompletedToday={workoutCompletedToday}
     trackerSummary={<div className={schedule ? 'grid items-start gap-4 lg:grid-cols-2' : undefined}>

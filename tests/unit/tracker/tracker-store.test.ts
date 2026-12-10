@@ -5,7 +5,8 @@ import { createBackupPayload } from '@/src/features/tracker/model/data-managemen
 import { createEmptyPersonalTracker, readPersonalTrackerBackup } from '@/src/features/tracker/api/personal-tracker';
 import { EXERCISE_CATALOG, SEED_EXERCISES, SEED_FOODS } from '@/src/features/tracker/model/seed';
 import { getProgressionSuggestion } from '@/src/features/workout/model/workout-progression';
-import { getActiveWorkoutProgram, getProgramDays, getSessionExerciseId, getSuggestedWorkoutDays, getWorkoutFallbackExercise } from '@/src/features/workout/model/workout-plans';
+import { getActiveWorkoutProgram, getProgramDays, getSessionExerciseId, getWorkoutFallbackExercise } from '@/src/features/workout/model/workout-plans';
+import { getSuggestedWorkoutDays } from '@/src/features/workout/model/workout-schedule';
 
 function reloadTracker() {
   const state = useTrackerStore.getState();
@@ -158,6 +159,63 @@ describe('personal workout plans', () => {
     expect(nextDays(tuesday)).toEqual(['day-pull']);
   });
 
+  it('rejects moves of a logged occurrence and of a missed occurrence into an already logged destination', () => {
+    const monday = '2026-12-07', tuesday = '2026-12-08', followingMonday = '2026-12-14';
+    start('we-push-1');
+    record();
+    save();
+    expect(get().rescheduleWorkoutDay({ workout_day_id: 'day-push', from_date: monday, to_date: tuesday })).toBe(false);
+
+    vi.setSystemTime(new Date('2026-12-15T06:00:00Z'));
+    start('we-push-1');
+    record();
+    save();
+    expect(get().rescheduleWorkoutDay({ workout_day_id: 'day-push', from_date: followingMonday, to_date: '2026-12-15' })).toBe(false);
+    expect(get().workoutScheduleOverrides).toEqual([]);
+  });
+
+  it('does not cancel an occurrence that was already completed on the moved date', () => {
+    const move = { workout_day_id: 'day-push', from_date: '2026-12-07', to_date: '2026-12-08' };
+    expect(get().rescheduleWorkoutDay(move)).toBe(true);
+    vi.setSystemTime(new Date('2026-12-08T06:00:00Z'));
+    start('we-push-1');
+    record();
+    save();
+    expect(get().cancelWorkoutReschedule(move.workout_day_id, move.from_date)).toBe(false);
+    expect(get().workoutScheduleOverrides).toEqual([move]);
+  });
+
+  it('dates newly created days and edits to their weekday while preserving the date for name changes', () => {
+    const programId = get().createWorkoutProgram('Giáo án mới')!;
+    get().addWorkoutDay(programId, fields);
+    const dayId = get().workoutDays.find(day => day.program_id === programId)!.id;
+    expect(get().workoutDays.find(day => day.id === dayId)?.schedule_from_date).toBe('2026-12-07');
+    vi.setSystemTime(new Date('2026-12-09T06:00:00Z'));
+    get().updateWorkoutDay(dayId, { ...fields, day_of_week: 3 });
+    expect(get().workoutDays.find(day => day.id === dayId)?.schedule_from_date).toBe('2026-12-09');
+    vi.setSystemTime(new Date('2026-12-10T06:00:00Z'));
+    get().updateWorkoutDay(dayId, { ...fields, day_of_week: 3, name: 'Ngày đã đổi tên' });
+    reloadTracker();
+    expect(get().workoutDays.find(day => day.id === dayId)?.schedule_from_date).toBe('2026-12-09');
+  });
+
+  it.each([true, false])('starts the fallback schedule today after removing the active program (system = %s)', (isSystem) => {
+    vi.setSystemTime(new Date('2026-12-06T06:00:00Z'));
+    const initial = getActiveWorkoutProgram(get().programs, get().activeProgramId)!;
+    useTrackerStore.setState(state => ({
+      programs: state.programs.map(program => program.id === initial.id ? { ...program, is_system: isSystem } : program),
+    }));
+    const fallback = get().createWorkoutProgram('Giáo án dự phòng')!;
+    get().addWorkoutDay(fallback, fields);
+    const dayId = get().workoutDays.find(day => day.program_id === fallback)!.id;
+    get().addExerciseToDay(dayId, { exercise_id: 'ex-bench' });
+    vi.setSystemTime(new Date('2026-12-08T06:00:00Z'));
+    get().removeWorkoutProgram(initial.id);
+
+    expect(getActiveWorkoutProgram(get().programs, get().activeProgramId)?.id).toBe(fallback);
+    expect(get().workoutDays.find(day => day.id === dayId)?.schedule_from_date).toBe('2026-12-08');
+  });
+
   it('keeps the original key editable when a saved move outlives a change to the workout weekday', () => {
     const move = { workout_day_id: 'day-push', from_date: '2026-12-07', to_date: '2026-12-08' };
     expect(get().rescheduleWorkoutDay(move)).toBe(true);
@@ -226,6 +284,19 @@ describe('personal workout plans', () => {
     get().substituteWorkoutExercise(slotId, 'ex-bench');
     expect(get().activeSets.map(set => [set.weight, set.reps]))
       .toEqual(Array.from({ length: 4 }, () => [35, 11]));
+  });
+
+  it('prefills the same set number when a saved session has only its second set', () => {
+    const slot = start('we-push-1');
+    const second = get().activeSets[1]!;
+    get().updateSet(second.id, 55, 8);
+    get().completeSet(second.id);
+    save();
+
+    start(slot.id);
+    expect(get().activeSets.map(set => [set.weight, set.reps])).toEqual([
+      [0, slot.rep_range_max], [55, 8], [0, slot.rep_range_max], [0, slot.rep_range_max],
+    ]);
   });
 
   it('prefers the requested slot within the latest completed workout of the exercise', () => {
@@ -854,6 +925,27 @@ describe('workout input consistency', () => {
     expect(useTrackerStore.getState().activeSets[0]?.status).toBe('PLANNED');
     expect(useTrackerStore.getState().restTimerActive).toBe(false);
     expect(useTrackerStore.getState().restTimerEndsAt).toBeNull();
+  });
+
+  it('preserves reviewed sets and their saved volume if a stale editor dispatches changes', () => {
+    const get = useTrackerStore.getState;
+    get().startWorkout('day-push');
+    get().addSet('we-push-1');
+    const id = get().activeSets[0]!.id;
+    get().updateSet(id, 45, 8);
+    get().completeSet(id);
+    get().endWorkout();
+    const reviewed = get().activeSets;
+
+    get().uncompleteSet(id);
+    get().updateSet(id, 95, 12);
+    get().duplicateSet(id);
+    get().removeSet(id);
+    get().addSet('we-push-1');
+    expect(get().activeSets).toEqual(reviewed);
+    get().saveWorkout();
+    expect(get().workoutHistory.at(-1)?.total_volume).toBe(360);
+    expect(get().setHistory.slice(-1)).toEqual(reviewed);
   });
 
   it('rejects invalid timer durations and treats zero rest as no timer', () => {

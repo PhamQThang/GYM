@@ -1,6 +1,6 @@
 import { useTrackerStore } from '../../tracker/model/tracker-store';
 import type { TrackerSyncStatus } from '../../tracker/model/tracker-sync';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Workout, { WorkoutStart } from './Workout';
 import ActiveWorkoutHeader from './ActiveWorkoutHeader';
 import ExerciseCard from './ExerciseCard';
@@ -9,7 +9,8 @@ import TrackerProgramEditor from './TrackerProgramEditor';
 import ExerciseLibrary from './ExerciseLibrary';
 import { WorkoutPage } from './WorkoutPage';
 import { ROUTES } from '../../../shared/routing/navigation';
-import { getActiveWorkoutProgram, getProgramDays, getSessionExerciseId, getSuggestedWorkoutDays } from '../model/workout-plans';
+import { getActiveWorkoutProgram, getProgramDays, getSessionExerciseId } from '../model/workout-plans';
+import { getSuggestedWorkoutDays } from '../model/workout-schedule';
 import { useState } from 'react';
 
 export default function TrackerWorkout({ syncStatus }: { syncStatus: TrackerSyncStatus }) {
@@ -56,6 +57,9 @@ export default function TrackerWorkout({ syncStatus }: { syncStatus: TrackerSync
     setSearchParams({ summary: '1' });
   };
 
+  if (activeSession?.status === 'REVIEWING' && !showSummary) {
+    return <Navigate replace to={ROUTES.workout + '?summary=1'} />;
+  }
   if (showSummary) {
     return <WorkoutSummary syncStatus={syncStatus} onClose={() => setSearchParams({}, { replace: true })} />;
   }
@@ -63,7 +67,7 @@ export default function TrackerWorkout({ syncStatus }: { syncStatus: TrackerSync
   if (!activeSession) {
     const program = getActiveWorkoutProgram(programs, activeProgramId);
     const suggested = getSuggestedWorkoutDays(program, {
-      user, workoutDays, workoutExercises, workoutScheduleOverrides, workoutHistory, setHistory,
+      user, workoutDays, workoutExercises, workoutScheduleOverrides, workoutHistory, setHistory, activeSession,
     });
     return <Workout>
       {subTab === 'active' && <WorkoutStart workoutDays={getProgramDays(workoutDays, program?.id)}

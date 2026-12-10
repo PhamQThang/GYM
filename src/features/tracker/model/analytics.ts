@@ -372,27 +372,22 @@ export function formatVietnamDate(isoString: string): string {
   if (!isoString) return '';
   const d = new Date(isoString);
   if (isNaN(d.getTime())) return isoString;
-  return d.toLocaleDateString('vi-VN', { day: '2-digit', month: 'long', year: 'numeric' });
+  return d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: 'long', year: 'numeric' });
 }
 
 /** Formats an ISO date string into short Vietnamese: "28 Th10" */
 export function formatVietnamShortDate(isoString: string): string {
   const d = new Date(isoString);
   if (isNaN(d.getTime())) return isoString;
-  const day = d.getDate().toString().padStart(2, '0');
-  const month = d.getMonth() + 1;
-  return `${day} Th${month}`;
+  const key = /^\d{4}-\d{2}-\d{2}$/.test(isoString) ? isoString : toLocalDateKey(d);
+  return `${key.slice(8, 10)} Th${Number(key.slice(5, 7))}`;
 }
 
 /** Formats today's date in Vietnamese weekday + date format */
-export function formatTodayVietnamese(): string {
-  const now = new Date();
+export function formatTodayVietnamese(today = toLocalDateKey(new Date())): string {
   const weekdays = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-  const weekday = weekdays[now.getDay()];
-  const day = now.getDate().toString().padStart(2, '0');
-  const month = now.getMonth() + 1;
-  const year = now.getFullYear();
-  return `${weekday}, ${day} Th${month} ${year}`;
+  const weekday = weekdays[new Date(today + 'T00:00:00Z').getUTCDay()];
+  return `${weekday}, ${formatVietnamShortDate(today)} ${today.slice(0, 4)}`;
 }
 
 /**

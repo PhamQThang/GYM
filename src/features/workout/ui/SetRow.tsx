@@ -82,7 +82,10 @@ const SetRow = React.memo(function SetRow({ workoutSet, prevPerf, bestRepsByWeig
 
   const handleWeightStep = (amount: number) => {
     setWeightError('');
-    const nextVal = Math.max(0, workoutSet.weight + amount);
+    const [coefficient, exponent = '0'] = savedWeight.toString().split('e');
+    const decimals = (coefficient?.split('.')[1]?.length ?? 0) - Number(exponent);
+    const precision = Math.min(100, Math.max(1, decimals));
+    const nextVal = Number(Math.max(0, savedWeight + amount).toFixed(precision));
     setIsEditingWeight(false);
     setLocalWeight(nextVal);
     updateSet(workoutSet.id, nextVal, workoutSet.reps);

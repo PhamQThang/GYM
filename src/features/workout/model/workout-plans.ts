@@ -1,4 +1,3 @@
-import { toLocalDateKey } from '../../tracker/model/analytics';
 import type { Exercise, User, WorkoutDay, WorkoutExercise, WorkoutProgram, WorkoutScheduleOverride, WorkoutSession, WorkoutSet } from '../../tracker/model/types';
 
 export const WORKOUT_WEEKDAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
@@ -78,26 +77,4 @@ export function getScheduledProgramDays(program: WorkoutProgram, schedule: Worko
   const withExercises = new Set(schedule.workoutExercises.filter(exercise => exercise.is_active !== false)
     .map(exercise => exercise.workout_day_id));
   return { ordered, days: ordered.filter(day => day.is_active !== false && withExercises.has(day.id)) };
-}
-
-export function getSuggestedWorkoutDays(program: WorkoutProgram | undefined, schedule: WorkoutSchedule, now = new Date()) {
-  if (!program || program.is_archived) return [];
-  const { ordered, days } = getScheduledProgramDays(program, schedule);
-  if (days.length === 0) return [];
-
-  if (program.schedule_mode === 'rotation') {
-    const programDayIds = new Set(ordered.map(day => day.id));
-    const latest = getLoggedWorkoutSessions(schedule.workoutHistory, schedule.setHistory, schedule.user.id, now)
-      .filter(session => programDayIds.has(session.workout_day_id)).at(-1);
-    return getRotationWorkoutOrder(ordered, days, latest?.workout_day_id).slice(0, 1);
-  }
-
-  const today = toLocalDateKey(now);
-  const weekday = getWorkoutDateWeekday(today);
-  const movedToToday = new Set(schedule.workoutScheduleOverrides.filter(entry => entry.to_date === today).map(entry => entry.workout_day_id));
-  const movedFromToday = new Set(schedule.workoutScheduleOverrides.filter(entry => entry.from_date === today).map(entry => entry.workout_day_id));
-  return [
-    ...days.filter(day => movedToToday.has(day.id)),
-    ...days.filter(day => day.day_of_week === weekday && !movedFromToday.has(day.id) && !movedToToday.has(day.id)),
-  ];
 }

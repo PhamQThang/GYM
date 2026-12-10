@@ -91,4 +91,19 @@ describe('weekly tracker summary', () => {
       completedWorkouts: 0, repImprovements: [], daysWithMealLogs: 0, plannedMeals: { handled: 0, total: 0 }, weightDelta: null,
     });
   });
+
+  it('uses the logged date of a legacy meal across the Vietnam week boundary', () => {
+    const result = getWeeklySummary({
+      ...empty,
+      meals: [{
+        id: 'sunday-meal', user_id: owner, date: '2026-12-06', template_id: 'old-template',
+        name: 'Bữa tối', scheduled_time: '20:00', description: '', status: 'CONSUMED',
+      }],
+      mealItems: [{
+        id: 'item', meal_id: 'sunday-meal', name: 'Món ghi muộn', calories: 100, protein: 3, carbs: 10, fat: 0,
+        logged_at: '2026-12-06T17:01:00Z',
+      }],
+    }, now);
+    expect(result.daysWithMealLogs).toBe(1);
+  });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronRight, Droplets } from 'lucide-react';
-import { formatVietnamShortDate, toLocalDateKey } from '../../tracker/model/analytics';
+import { formatVietnamShortDate } from '../../tracker/model/analytics';
 import { compareScheduledMeals, freePortionUnits, macroKeys, summarizeNutritionDay, targetsFromUser, type FoodBasis, type MealAction, type MealPrep, type NutritionData } from '../model/meal-planning';
 import { createPersonalMealPrep } from '../model/meal-prep';
 import type { Meal, MealItem, User } from '../../tracker/model/types';
@@ -10,8 +10,10 @@ import MealTemplateEditor from './MealTemplateEditor';
 import { buttonStyle, inputStyle, mealCardId, muted, numberLabel, primaryButton } from './nutrition-ui';
 
 type Props = {
+  today: string;
   selectedDate: string;
   setSelectedDate: (date: string) => void;
+  setDraftDate: (date: string | null) => void;
   user: User;
   data: NutritionData;
   catalog: FoodBasis[];
@@ -29,7 +31,7 @@ const macroNames = { calories: 'Kcal', protein: 'Protein', carbs: 'Carb', fat: '
 const macroUnits = { calories: 'kcal', protein: 'g', carbs: 'g', fat: 'g' };
 
 export default function Nutrition({
-  selectedDate, setSelectedDate, user, data, catalog, catalogError, retryCatalog, water, addWater,
+  today, selectedDate, setSelectedDate, setDraftDate, user, data, catalog, catalogError, retryCatalog, water, addWater,
   apply, saveSetup, createDay, addLogSlots, confirmMeal,
 }: Props) {
   const [editor, setEditor] = useState<EditMeal | null>(null);
@@ -42,7 +44,6 @@ export default function Nutrition({
       editing.current?.focus({ preventScroll: true });
     }
   }, [editor, editTemplate]);
-  const today = toLocalDateKey(new Date());
   const past = selectedDate < today;
   const canLog = selectedDate <= today;
   const isPrepared = Object.hasOwn(data.nutritionPlan.days, selectedDate);
@@ -69,8 +70,17 @@ export default function Nutrition({
     if (!date) return;
     setEditor(null);
     setEditTemplate(false);
+    setDraftDate(null);
     setError('');
     setSelectedDate(date);
+  }
+  function changeMealEditor(value: EditMeal | null) {
+    setEditor(value);
+    setDraftDate(value || editTemplate ? selectedDate : null);
+  }
+  function changeTemplateEditor(open: boolean) {
+    setEditTemplate(open);
+    setDraftDate(open || editor ? selectedDate : null);
   }
   function closeMeal(meal: Meal, status: 'SKIPPED' | 'MISSING') {
     run(() => apply({ type: 'close', mealId: meal.id, status }));
@@ -80,8 +90,8 @@ export default function Nutrition({
   }
   const editProps = editor && {
     editor, data, foods,
-    onCancel: () => setEditor(null),
-    onApply: (action: MealAction, date?: string) => { apply(action, date); setEditor(null); },
+    onCancel: () => changeMealEditor(null),
+    onApply: (action: MealAction, date?: string) => { apply(action, date); changeMealEditor(null); },
   };
 
   return <div className="mx-auto grid w-full max-w-5xl gap-4 p-3 pb-24 sm:p-6 sm:pb-8">
@@ -109,17 +119,17 @@ export default function Nutrition({
       <p className={'my-2 text-sm ' + muted}>Cơm trắng chín, ức gà sống, trứng, rau và dầu. Khẩu phần lấy từ meal plan bạn cung cấp.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={primaryButton} onClick={() => run(() => saveSetup(createPersonalMealPrep(catalog), past ? undefined : selectedDate))}>Dùng meal plan 3 bữa</button>
-        <button type="button" className={buttonStyle} onClick={() => setEditTemplate(true)}>Xem và chỉnh khẩu phần</button>
+        <button type="button" className={buttonStyle} onClick={() => changeTemplateEditor(true)}>Xem và chỉnh khẩu phần</button>
       </div>
     </section>}
 
     {(editTemplate || editProps) && <div ref={editing} tabIndex={-1} className="scroll-mt-4">
     {editTemplate && <MealTemplateEditor
       setup={data.nutritionPlan.setup} catalog={catalog}
-      onCancel={() => setEditTemplate(false)}
+      onCancel={() => changeTemplateEditor(false)}
       onSave={setup => run(() => {
         saveSetup(setup, data.nutritionPlan.setup || past ? undefined : selectedDate);
-        setEditTemplate(false);
+        changeTemplateEditor(false);
       })}
     />}
 
@@ -190,12 +200,12 @@ export default function Nutrition({
     <section className="grid gap-3" aria-label="Các bữa trong ngày">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Các bữa trong ngày</h2>
-        {data.nutritionPlan.setup && !editTemplate && <button type="button" className={buttonStyle} onClick={() => setEditTemplate(true)}>Sửa meal mẫu</button>}
+        {data.nutritionPlan.setup && !editTemplate && <button type="button" className={buttonStyle} onClick={() => changeTemplateEditor(true)}>Sửa meal mẫu</button>}
       </div>
       {!isPrepared && !past && data.nutritionPlan.setup && <button type="button" className={buttonStyle + ' justify-self-start'} onClick={() => run(createDay)}>Tạo kế hoạch ngày này</button>}
       {!meals.length && canLog && <button type="button" className={buttonStyle + ' justify-self-start'} onClick={() => run(addLogSlots)}>Mở bữa để ghi</button>}
       {meals.map(meal => <MealCard key={meal.id} meal={meal} data={data}
-        isPast={past} canLog={canLog} onEdit={setEditor} onConfirm={row => run(() => confirmMeal(row.id))}
+        isPast={past} canLog={canLog} onEdit={changeMealEditor} onConfirm={row => run(() => confirmMeal(row.id))}
         onClose={closeMeal} onRemove={removeItem} />)}
     </section>
 
@@ -205,7 +215,7 @@ export default function Nutrition({
         <span>{portion.food.name} · {numberLabel(units / 10)} g</span>
         <select className={inputStyle + ' w-auto'} aria-label={'Xếp ' + portion.food.name} value="" onChange={e => {
           const meal = meals.find(row => row.id === e.target.value);
-          if (meal) setEditor({ type: 'assign', meal, available: units, name: portion.food.name, portionId: portion.id });
+          if (meal) changeMealEditor({ type: 'assign', meal, available: units, name: portion.food.name, portionId: portion.id });
         }}>
           <option value="">Chọn bữa</option>{meals.map(meal => <option key={meal.id} value={meal.id}>{meal.name}</option>)}
         </select>

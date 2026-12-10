@@ -10,7 +10,7 @@ type Props = {
   latestName?: string;
   previewMove: (move: WorkoutScheduleOverride) => Schedule | null;
   onMove: (move: WorkoutScheduleOverride) => boolean;
-  onCancelMove: (dayId: string, fromDate: string) => void;
+  onCancelMove: (dayId: string, fromDate: string) => boolean;
   onStart?: (dayId: string) => void;
 };
 
@@ -116,7 +116,8 @@ export default function WorkoutScheduleCard({ schedule, latestName, previewMove,
                 {(canStart || moved) && <span className="flex flex-wrap items-center gap-2">
                   {canStart && <button type="button" className={button} onClick={() => onStart(entry.day.id)}>Tập {entry.day.name}</button>}
                   {moved && <button type="button" className={button} aria-label={`Hủy dời ${entry.day.name}`}
-                    onClick={() => { onCancelMove(entry.day.id, entry.fromDate); setMessage(`Đã hủy dời ${entry.day.name}.`); }}>Hủy dời</button>}
+                    onClick={() => setMessage(onCancelMove(entry.day.id, entry.fromDate)
+                      ? `Đã hủy dời ${entry.day.name}.` : 'Buổi đã ghi hoặc đang tập được giữ nguyên.')}>Hủy dời</button>}
                 </span>}
               </li>;
             })}

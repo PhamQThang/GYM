@@ -2,12 +2,13 @@ import { useState, lazy, Suspense, type ReactNode } from 'react';
 import { Play, Scale, Target, Activity, Flame, Dumbbell, TrendingUp, TrendingDown, Timer, Minus } from 'lucide-react';
 import { Card, CardHeader, CardTitle } from '../../../shared/ui/Card';
 import { WeightModal } from '../../progress/ui/WeightModal';
-import { calculateWeeklyWeightDelta, formatTodayVietnamese, getVietnameseGreeting } from '../../tracker/model/analytics';
+import { formatTodayVietnamese, getVietnameseGreeting } from '../../tracker/model/analytics';
 import type { Exercise, Meal, WeightLog, WorkoutDay, WorkoutExercise } from '../../tracker/model/types';
 
 const OverviewWeightChart = lazy(() => import('./OverviewWeightChart'));
 
 type OverviewProps = {
+  today: string;
   user: {
     name: string;
     goal_type?: string | null;
@@ -21,6 +22,7 @@ type OverviewProps = {
   programPhase: string | null;
   weightLogs: WeightLog[];
   startWeight: number | null;
+  weekWeightDelta: number | null;
   todayDay: Pick<WorkoutDay, 'name' | 'focus'> | null;
   workoutHeading?: string;
   todayExerciseDefs: { we: Pick<WorkoutExercise, 'id' | 'planned_sets' | 'rest_seconds' | 'rep_range_min' | 'rep_range_max'>;
@@ -43,12 +45,12 @@ type OverviewProps = {
 };
 
 export default function Overview({
-  user, programPhase, weightLogs, startWeight: startingWeight, todayDay, workoutHeading, todayExerciseDefs, prMap,
+  today, user, programPhase, weightLogs, startWeight: startingWeight, weekWeightDelta, todayDay, workoutHeading, todayExerciseDefs, prMap,
   todayMacros, adherence, mealCalories = [], consumedMealCount = 0, onLogWeight, onOpenNutrition,
   onOpenWorkout, workoutActionLabel, workoutEmptyTitle, workoutCompletedToday, workoutDetails, nutritionActionLabel, cloudWeightRange, trackerSummary,
 }: OverviewProps) {
   const [showWeightModal, setShowWeightModal] = useState(false);
-  const todayDateLabel = formatTodayVietnamese();
+  const todayDateLabel = formatTodayVietnamese(today);
   const greeting = getVietnameseGreeting();
   const todayExercises = todayExerciseDefs.map(({ we }) => we);
   const totalPlannedSets = todayExercises.reduce((acc, we) => acc + we.planned_sets, 0);
@@ -63,7 +65,7 @@ export default function Overview({
   // ── Weight ───────────────────────────────────────
   const currentWeight = user.current_weight;
   const targetWeight = user.target_weight;
-  const weeklyDelta = calculateWeeklyWeightDelta(weightLogs);
+  const weeklyDelta = weekWeightDelta === null ? null : Number(weekWeightDelta.toFixed(1));
 
   // Dual-directional weight progress (Bulk vs Cut)
   let weightProgressPct = 0;
@@ -175,7 +177,7 @@ export default function Overview({
                   : 'bg-[var(--color-card-bg)] text-[var(--color-text-muted)]'
               }`}>
                 {weeklyDelta > 0 ? <TrendingUp className="w-3 h-3" /> : weeklyDelta < 0 ? <TrendingDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
-                {weeklyDelta > 0 ? '+' : ''}{weeklyDelta} kg tuần này
+                {weeklyDelta > 0 ? '+' : ''}{weeklyDelta.toLocaleString('vi-VN')} kg tuần này
               </div>
             ) : (
               <div className="bg-[var(--color-card-bg)] px-2 py-1 rounded-md text-xs text-[var(--color-text-muted)]">
@@ -253,7 +255,6 @@ export default function Overview({
                   ? `${Math.abs(adherence.remaining).toLocaleString()} KCAL ${adherence.remaining < 0 ? 'VƯỢT MỤC TIÊU' : 'CÒN LẠI'}`
                   : hasNutritionTarget ? 'Chưa đủ số liệu kcal hôm nay' : 'Chưa đặt mục tiêu calo'}
               </div>
-              {hasNutritionTarget && onOpenNutrition && !nutritionActionLabel && <p className="text-xs text-[var(--color-text-muted)] mt-1 leading-snug">Thặng dư năng lượng</p>}
             </div>
           </div>
           <div className="mt-6 flex justify-between text-xs">
