@@ -23,6 +23,10 @@ export function getTrackerDisplayUser(user: User) {
 // LOCAL DATE HELPERS
 // ─────────────────────────────────────────────────
 
+const vietnamDateKey = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
 /**
  * Returns a calendar date key using LOCAL time, formatted as YYYY-MM-DD.
  * Do NOT use toISOString() for calendar-day grouping because it converts to UTC.
@@ -30,14 +34,7 @@ export function getTrackerDisplayUser(user: User) {
  * anything logged before 07:00 local time.
  */
 export function toLocalDateKey(d: Date | string): string {
-  const date = typeof d === 'string' ? new Date(d) : d;
-  const formatter = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  return formatter.format(date);
+  return vietnamDateKey.format(typeof d === 'string' ? new Date(d) : d);
 }
 
 /**

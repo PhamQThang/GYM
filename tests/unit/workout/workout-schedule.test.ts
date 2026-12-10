@@ -77,6 +77,12 @@ describe('workout schedule on the overview', () => {
     expect(result?.upcoming.filter(entry => entry.date === '2026-12-14').map(entry => entry.fromDate)).toEqual(['2026-12-14']);
   });
 
+  it('does not offer a move when the new occurrence would consume an already logged workout today', () => {
+    const completed = booked('extra', 'day-push', '2026-12-09T17:01:00Z');
+    const input = { ...schedule, workoutHistory: [last, completed], setHistory: [logged(last), logged(completed)] };
+    expect(previewWorkoutMove(program, input, { workout_day_id: 'day-push', from_date: '2026-12-07', to_date: '2026-12-10' }, now)).toBeNull();
+  });
+
   it('keeps the rotation in order on rest days, ignores unfinished workouts, and wraps after the last slot', () => {
     const rotation = { ...program, schedule_mode: 'rotation' as const };
     const result = getWorkoutScheduleOverview(rotation, schedule, now);

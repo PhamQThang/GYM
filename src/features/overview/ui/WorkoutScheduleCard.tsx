@@ -87,6 +87,7 @@ export default function WorkoutScheduleCard({ schedule, latestName, previewMove,
               </li>)}
             </ul>
           </section>}
+          {!preview && draft.target && <p className={`text-sm ${muted}`}>Chọn ngày từ hôm nay mà buổi này còn có thể xếp lịch.</p>}
           {error && <p role="alert" className="text-sm text-red-300">Chưa dời được buổi tập. Kiểm tra lại ngày và lịch hiện tại.</p>}
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={!preview}

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { PersonalTrackerBackup } from '../../src/features/tracker/api/personal-tracker';
 import type { WorkoutScheduleMode } from '../../src/features/tracker/model/types';
+import { applyMealAction, buildDailyPlan, mealGrams } from '../../src/features/nutrition/model/meal-planning';
+import { createPersonalMealPrep } from '../../src/features/nutrition/model/meal-prep';
 import { mockTracker, owner } from './tracker-fixture';
 
 const fixedTime = new Date('2026-12-09T05:00:00Z');
@@ -61,9 +63,12 @@ test('xem trước, dời, hủy và tập bù một buổi theo thứ', async (
   await expect(schedule).toContainText('Chân đã tập');
   await expect(edit).toBeVisible();
   await edit.click();
+  await schedule.getByLabel('Ngày tập mới').fill('2026-12-08');
+  await expect(schedule.getByRole('button', { name: 'Xác nhận dời' })).toBeDisabled();
   await schedule.getByLabel('Ngày tập mới').fill('2026-12-11');
   await expect(preview).toContainText('Push');
   await expect(preview).toContainText('Chân');
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   expect(api.current()?.data.workoutScheduleOverrides).toEqual([]);
   await schedule.getByRole('button', { name: 'Xác nhận dời' }).click();
   await expect(edit).toBeHidden();
@@ -102,6 +107,7 @@ test('giữ buổi kế tiếp qua ngày nghỉ và chỉ tiến xoay vòng sau 
   await expect(rotation.getByRole('listitem').first()).toContainText('Push');
   await page.getByRole('button', { name: 'Bắt Đầu Push', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true })).toBeVisible();
+  await expect.poll(() => api.current()?.data.activeSession?.status).toBe('IN_PROGRESS');
   await page.goto('/');
   await expect(rotation.getByRole('listitem').first()).toContainText('Push');
   await expect(api.current()?.data.workoutHistory).toHaveLength(1);
@@ -111,4 +117,65 @@ test('giữ buổi kế tiếp qua ngày nghỉ và chỉ tiến xoay vòng sau 
   await page.goto('/');
   await expect(rotation.getByRole('listitem').first()).toContainText('Pull');
   expect(api.current()?.data.workoutScheduleOverrides).toEqual([]);
+});
+
+test('tổng kết tuần hiển thị buổi tập, reps ở cùng mức tạ và tiến độ ghi bữa', async ({ context, page }) => {
+  const backup = overviewFixture('weekly');
+  const monday = '2026-12-07';
+  const wednesday = '2026-12-09';
+  const mondayTime = monday + 'T05:00:00Z';
+  backup.data.workoutHistory.push({
+    ...backup.data.workoutHistory[0]!, id: 'monday', start_time: mondayTime, end_time: monday + 'T05:30:00Z',
+  });
+  backup.data.setHistory.push({ ...backup.data.setHistory[0]!, id: 'monday-set', session_id: 'monday', reps: 10 });
+  backup.data.weightLogs = [
+    { id: 'weight-mon', user_id: owner, date: monday, weight: 72 },
+    { id: 'weight-wed', user_id: owner, date: wednesday, weight: 71.5 },
+  ];
+  backup.data.nutritionPlan.setup = createPersonalMealPrep([]);
+  const planned = buildDailyPlan(buildDailyPlan(backup.data, owner, monday), owner, wednesday);
+  const [breakfast, lunch] = planned.meals;
+  const logged = applyMealAction(planned, {
+    type: 'eat', mealId: lunch!.id, key: 'monday-lunch', timestamp: mondayTime, portions: mealGrams(planned, lunch!.id),
+  });
+  const data = applyMealAction(logged, { type: 'close', mealId: breakfast!.id, status: 'SKIPPED' });
+  const api = await mockTracker(context, { initial: { ...backup, schema_version: 2, data: { ...planned, ...data } } });
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/');
+  const summary = page.getByRole('region', { name: 'Tổng kết tuần' });
+  await expect(summary).toContainText('Từ 07/12 đến 09/12');
+  await expect(summary).toContainText('1 buổi hoàn thành');
+  await expect(summary).toContainText('Squat');
+  await expect(summary).toContainText('60 kg · 8 → 10 reps');
+  await expect(summary).toContainText('1/3 ngày có ghi món đã ăn');
+  await expect(summary).toContainText('2/6 bữa theo kế hoạch đã xử lý');
+  await expect(summary).toContainText('−0,5 kg');
+
+  await page.getByRole('button', { name: 'Xem phần ăn còn lại' }).click();
+  const meal = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Bữa sáng', exact: true }) });
+  await meal.getByRole('button', { name: 'Ăn đúng kế hoạch' }).click();
+  await expect.poll(() => api.current()?.data.mealItems.some(item => item.meal_id.endsWith(wednesday))).toBe(true);
+  await page.goto('/');
+  await expect(summary).toContainText('2/3 ngày có ghi món đã ăn');
+  await expect(summary).toContainText('3/6 bữa theo kế hoạch đã xử lý');
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+});
+
+test('tổng kết tuần mới có trạng thái trống khi chưa đủ dữ liệu', async ({ context, page }) => {
+  const initial = overviewFixture('weekly');
+  initial.data.workoutHistory = [];
+  initial.data.setHistory = [];
+  initial.data.weightLogs = [{ id: 'one-weight', user_id: owner, date: '2026-12-09', weight: 72 }];
+  await mockTracker(context, { initial });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/');
+  const summary = page.getByRole('region', { name: 'Tổng kết tuần' });
+  await expect(summary).toContainText('0 buổi hoàn thành');
+  await expect(summary).toContainText('Chưa ghi nhận tăng reps ở cùng mức tạ');
+  await expect(summary).toContainText('0/3 ngày có ghi món đã ăn');
+  await expect(summary.getByText('Cân nặng trong tuần')).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Buổi chưa ghi theo lịch' })).toContainText('Chưa thấy buổi nào bị lỡ');
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

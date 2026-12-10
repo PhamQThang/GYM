@@ -8,6 +8,8 @@ import { getWorkoutScheduleOverview, previewWorkoutMove } from '../../workout/mo
 import { ROUTES } from '../../../shared/routing/navigation';
 import Overview from './Overview';
 import WorkoutScheduleCard from './WorkoutScheduleCard';
+import WeeklySummaryCard from './WeeklySummaryCard';
+import { getWeeklySummary } from '../model/weekly-summary';
 
 export default function TrackerOverview() {
   const navigate = useNavigate();
@@ -33,6 +35,7 @@ export default function TrackerOverview() {
 
   const now = new Date();
   const today = toLocalDateKey(now);
+  const weekly = getWeeklySummary({ user, workoutHistory, setHistory, workoutExercises, meals, mealItems, nutritionPlan, weightLogs }, now);
   const nutrition = summarizeNutritionDay({ mealTemplates, meals, mealItems, nutritionPlan }, today, targetsFromUser(user));
   const todayMacros = {
     pro: nutrition.unknown.has('protein') ? null : Math.round(nutrition.actual.protein),
@@ -50,7 +53,8 @@ export default function TrackerOverview() {
   const program = getActiveWorkoutProgram(programs, activeProgramId);
   const scheduleData = { user, workoutDays, workoutExercises, workoutScheduleOverrides, workoutHistory, setHistory, activeSession };
   const schedule = getWorkoutScheduleOverview(program, scheduleData, now);
-  const todayDay = schedule?.rotationDays[0] ?? schedule?.upcoming.find(entry => entry.date === today)?.day ?? null;
+  const activeDay = activeSession && workoutDays.find(day => day.id === activeSession.workout_day_id);
+  const todayDay = activeDay ?? schedule?.rotationDays[0] ?? schedule?.upcoming.find(entry => entry.date === today)?.day ?? null;
   const todayExercises = todayDay
     ? workoutExercises
         .filter(we => we.workout_day_id === todayDay.id && we.is_active !== false)
@@ -118,9 +122,12 @@ export default function TrackerOverview() {
     onOpenWorkout={handleStartWorkout}
     workoutActionLabel={activeSession ? 'Tiếp tục buổi tập' : !program ? 'Gợi ý giáo án' : undefined}
     workoutEmptyTitle={program ? undefined : 'Chưa có giáo án'}
-    trackerSummary={schedule && <WorkoutScheduleCard key={program?.id} schedule={schedule}
-      latestName={schedule.latest?.workout_day_name ?? workoutDays.find(day => day.id === schedule.latest?.workout_day_id)?.name ?? 'Buổi tập'}
-      previewMove={move => previewWorkoutMove(program, scheduleData, move, now)}
-      onMove={rescheduleWorkoutDay} onCancelMove={cancelWorkoutReschedule} onStart={activeSession ? undefined : openWorkout} />}
+    trackerSummary={<div className={schedule ? 'grid items-start gap-4 lg:grid-cols-2' : undefined}>
+      {schedule && <WorkoutScheduleCard key={program?.id} schedule={schedule}
+        latestName={schedule.latest?.workout_day_name ?? workoutDays.find(day => day.id === schedule.latest?.workout_day_id)?.name ?? 'Buổi tập'}
+        previewMove={move => previewWorkoutMove(program, scheduleData, move, now)}
+        onMove={rescheduleWorkoutDay} onCancelMove={cancelWorkoutReschedule} onStart={activeSession ? undefined : openWorkout} />}
+      <WeeklySummaryCard summary={weekly} exercises={exercises} />
+    </div>}
   />;
 }

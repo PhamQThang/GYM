@@ -66,7 +66,10 @@ export function previewWorkoutMove(program: WorkoutProgram | undefined, schedule
     entry.workout_day_id === move.workout_day_id && entry.from_date === move.from_date;
   const missed = current.missed.find(entry => entry.day.id === move.workout_day_id && entry.fromDate === move.from_date);
   if (!missed) return null;
-  return getWorkoutScheduleOverview(program, {
+  const preview = getWorkoutScheduleOverview(program, {
     ...schedule, workoutScheduleOverrides: [...schedule.workoutScheduleOverrides.filter(entry => !sameSource(entry)), move],
   }, now);
+  // An earlier log at the destination must not be mistaken for the workout being moved.
+  return preview?.upcoming.some(entry => entry.day.id === move.workout_day_id && entry.fromDate === move.from_date)
+    ? preview : null;
 }

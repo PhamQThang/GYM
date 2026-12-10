@@ -158,6 +158,14 @@ describe('personal workout plans', () => {
     expect(nextDays(tuesday)).toEqual(['day-pull']);
   });
 
+  it('keeps the original key editable when a saved move outlives a change to the workout weekday', () => {
+    const move = { workout_day_id: 'day-push', from_date: '2026-12-07', to_date: '2026-12-08' };
+    expect(get().rescheduleWorkoutDay(move)).toBe(true);
+    get().updateWorkoutDay('day-push', { ...fields, day_of_week: 4 });
+    expect(get().rescheduleWorkoutDay({ ...move, to_date: '2026-12-09' })).toBe(true);
+    expect(get().workoutScheduleOverrides).toEqual([{ ...move, to_date: '2026-12-09' }]);
+  });
+
   it('keeps substitutions through reload, records the real exercise and keeps both progressions separate (KH5)', () => {
     const slotId = 'we-push-1';
     get().updateWorkoutExercise(slotId, { planned_sets: 3, rep_range_max: 12, progression_increment_kg: 2.5 });

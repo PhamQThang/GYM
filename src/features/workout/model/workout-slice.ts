@@ -576,12 +576,14 @@ export const createWorkoutSlice: StateCreator<TrackerEditorState, [], [], Workou
     const { workoutDays, programs, workoutScheduleOverrides } = get();
     const day = workoutDays.find(entry => entry.id === override.workout_day_id && entry.is_active !== false);
     const program = programs.find(entry => entry.id === day?.program_id && !entry.is_archived);
+    const sameOccurrence = (entry: WorkoutScheduleOverride) =>
+      entry.workout_day_id === override.workout_day_id && entry.from_date === override.from_date;
     if (!day || !program || program.schedule_mode === 'rotation'
-      || getWorkoutDateWeekday(override.from_date) !== day.day_of_week
+      || (getWorkoutDateWeekday(override.from_date) !== day.day_of_week && !workoutScheduleOverrides.some(sameOccurrence))
       || getWorkoutDateWeekday(override.to_date) === undefined || override.to_date < toLocalDateKey(new Date())
       || override.to_date === override.from_date) return false;
     set({ workoutScheduleOverrides: [
-      ...workoutScheduleOverrides.filter(entry => entry.workout_day_id !== day.id || entry.from_date !== override.from_date),
+      ...workoutScheduleOverrides.filter(entry => !sameOccurrence(entry)),
       override,
     ] });
     return true;
