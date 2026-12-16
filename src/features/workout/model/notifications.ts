@@ -11,7 +11,9 @@ export function initGlobalAudio() {
       }
     }
     if (audioContext && audioContext.state === 'suspended') {
-      audioContext.resume().catch((err) => console.warn('Audio resume failed', err));
+      audioContext
+        .resume()
+        .catch((err) => console.warn('Audio resume failed', err));
     }
   } catch (err) {
     console.warn('AudioContext initialization failed', err);
@@ -25,7 +27,7 @@ export function notifyRestTimerComplete() {
       if (audioContext.state === 'suspended') {
         audioContext.resume().catch(() => {});
       }
-      
+
       const osc = audioContext.createOscillator();
       const gain = audioContext.createGain();
 

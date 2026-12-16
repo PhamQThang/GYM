@@ -1,7 +1,7 @@
 import type { MealItem } from '../../tracker/model/types';
 
 export const macroKeys = ['calories', 'protein', 'carbs', 'fat'] as const;
-export type MacroKey = typeof macroKeys[number];
+export type MacroKey = (typeof macroKeys)[number];
 export type Macros = Record<MacroKey, number>;
 export type AvailableMacros = Record<MacroKey, number | null>;
 

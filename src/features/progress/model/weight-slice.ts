@@ -9,36 +9,42 @@ export interface WeightState {
   logWeight: (weight: number) => void;
 }
 
-export const createWeightSlice: StateCreator<TrackerEditorState, [], [], WeightState> = (set) => ({
+export const createWeightSlice: StateCreator<
+  TrackerEditorState,
+  [],
+  [],
+  WeightState
+> = (set) => ({
   weightLogs: SEED_WEIGHT_LOGS,
 
-  logWeight: (weight) => set((state) => {
-    const dateKey = toLocalDateKey(new Date());
-    const newLogs = [...state.weightLogs];
-    const existingIdx = newLogs.findIndex(wl => wl.date === dateKey);
+  logWeight: (weight) =>
+    set((state) => {
+      const dateKey = toLocalDateKey(new Date());
+      const newLogs = [...state.weightLogs];
+      const existingIdx = newLogs.findIndex((wl) => wl.date === dateKey);
 
-    if (existingIdx !== -1) {
-      // Same-day deduplication: update existing
-      const existingLog = newLogs[existingIdx];
-      if (existingLog) {
-        newLogs[existingIdx] = { ...existingLog, weight };
+      if (existingIdx !== -1) {
+        // Same-day deduplication: update existing
+        const existingLog = newLogs[existingIdx];
+        if (existingLog) {
+          newLogs[existingIdx] = { ...existingLog, weight };
+        }
+      } else {
+        const newLog: WeightLog = {
+          id: crypto.randomUUID(),
+          user_id: state.user.id,
+          date: dateKey,
+          weight: weight
+        };
+        newLogs.push(newLog);
       }
-    } else {
-      const newLog: WeightLog = {
-        id: crypto.randomUUID(),
-        user_id: state.user.id,
-        date: dateKey,
-        weight: weight
+
+      // Always sort ascending by date
+      newLogs.sort((a, b) => a.date.localeCompare(b.date));
+
+      return {
+        weightLogs: newLogs,
+        user: { ...state.user, current_weight: weight }
       };
-      newLogs.push(newLog);
-    }
-
-    // Always sort ascending by date
-    newLogs.sort((a, b) => a.date.localeCompare(b.date));
-
-    return {
-      weightLogs: newLogs,
-      user: { ...state.user, current_weight: weight }
-    };
-  }),
+    })
 });

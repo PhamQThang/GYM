@@ -2,4 +2,8 @@ node_modules
 dist
 build_output
 .vercel
-src/lib/database.types.ts
+playwright-report
+test-results
+package-lock.json
+src/shared/api/database.types.ts
+src/features/workout/data/free-exercise-db.json

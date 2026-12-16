@@ -29,18 +29,18 @@ React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, React Router, Recharts, Luc
 
 ### 1.2 Những gì đã có ở baseline
 
-| Module | Vị trí / hiện trạng | Hướng xử lý |
-|---|---|---|
-| Overview, Nutrition, Progress, History, Settings | `src/components/views/` | Giữ lại làm Client Portal |
-| Workout logger và rest timer | `src/components/views/workout/`, `src/lib/store.ts`, `src/lib/useRestTimer.ts` | Giữ UX nhanh, bổ sung đồng bộ theo tài khoản |
-| Program editor, exercise library | `src/components/views/workout/ProgramEditor.tsx`, `ExerciseLibrary.tsx` | Tái sử dụng cho PT, phân quyền chỉnh sửa |
-| Analytics | `src/lib/analytics.ts`, `analytics.test.ts` | Giữ tính toán từ dữ liệu gốc |
-| Local persistence | `src/lib/store.ts` | Tách demo, cache và remote data |
-| Backup JSON / CSV | `src/lib/data-management.ts`, `Settings.tsx` | Sửa tương thích và xác thực dữ liệu |
-| Responsive navigation | `Sidebar.tsx`, `BottomNav.tsx`, `Header.tsx` | Tách navigation theo vai trò |
-| SQL schema | `supabase/001_schema.sql`, `002_migration.sql` | Tận dụng, audit RLS và migration bổ sung |
-| Docs nghiệp vụ | `docs/data-model.md`, `product-rules.md`, `user-flows.md` | Cập nhật từ single-user sang multi-user |
-| CI | `.github/workflows/ci.yml` | Duy trì lint, typecheck, test, build |
+| Module                                           | Vị trí / hiện trạng                                                            | Hướng xử lý                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ | -------------------------------------------- |
+| Overview, Nutrition, Progress, History, Settings | `src/components/views/`                                                        | Giữ lại làm Client Portal                    |
+| Workout logger và rest timer                     | `src/components/views/workout/`, `src/lib/store.ts`, `src/lib/useRestTimer.ts` | Giữ UX nhanh, bổ sung đồng bộ theo tài khoản |
+| Program editor, exercise library                 | `src/components/views/workout/ProgramEditor.tsx`, `ExerciseLibrary.tsx`        | Tái sử dụng cho PT, phân quyền chỉnh sửa     |
+| Analytics                                        | `src/lib/analytics.ts`, `analytics.test.ts`                                    | Giữ tính toán từ dữ liệu gốc                 |
+| Local persistence                                | `src/lib/store.ts`                                                             | Tách demo, cache và remote data              |
+| Backup JSON / CSV                                | `src/lib/data-management.ts`, `Settings.tsx`                                   | Sửa tương thích và xác thực dữ liệu          |
+| Responsive navigation                            | `Sidebar.tsx`, `BottomNav.tsx`, `Header.tsx`                                   | Tách navigation theo vai trò                 |
+| SQL schema                                       | `supabase/001_schema.sql`, `002_migration.sql`                                 | Tận dụng, audit RLS và migration bổ sung     |
+| Docs nghiệp vụ                                   | `docs/data-model.md`, `product-rules.md`, `user-flows.md`                      | Cập nhật từ single-user sang multi-user      |
+| CI                                               | `.github/workflows/ci.yml`                                                     | Duy trì lint, typecheck, test, build         |
 
 ### 1.3 Khoảng trống ở baseline
 
@@ -380,46 +380,46 @@ Không di chuyển tất cả file cùng lúc. Thêm module mới và refactor k
 
 ## 7. Quyền truy cập mục tiêu
 
-| Dữ liệu / chức năng | PT | Client |
-|---|---|---|
-| Hồ sơ học viên | CRUD trong phạm vi phụ trách | Xem hồ sơ mình, sửa trường được cho phép |
-| Exercise catalog | Quản lý bài riêng, xem bài hệ thống | Xem bài được phép |
-| Giáo án được giao | Tạo/sửa/giao phiên bản | Chỉ đọc |
-| Workout logs | Xem/ghi hộ client phụ trách | Ghi/xem của mình |
-| Nutrition targets | Thiết lập và cập nhật | Chỉ đọc |
-| Nutrition/body logs | Xem/ghi trong phạm vi được phép | Ghi/xem của mình |
-| Check-in | Review, phản hồi | Tạo/gửi/xem của mình |
-| Lịch PT | Tạo/sửa/xác nhận attendance | Xem lịch mình |
-| Gói, thanh toán | Quản lý, đối soát | Chỉ xem thông tin mình |
-| Ghi chú nội bộ | Riêng PT | Không truy cập |
-| Ảnh hình thể | Client phụ trách, có consent | Ảnh của mình |
-| Role, liên kết tài khoản | Quy trình admin/invite bảo mật | Không tự thay đổi |
+| Dữ liệu / chức năng      | PT                                  | Client                                   |
+| ------------------------ | ----------------------------------- | ---------------------------------------- |
+| Hồ sơ học viên           | CRUD trong phạm vi phụ trách        | Xem hồ sơ mình, sửa trường được cho phép |
+| Exercise catalog         | Quản lý bài riêng, xem bài hệ thống | Xem bài được phép                        |
+| Giáo án được giao        | Tạo/sửa/giao phiên bản              | Chỉ đọc                                  |
+| Workout logs             | Xem/ghi hộ client phụ trách         | Ghi/xem của mình                         |
+| Nutrition targets        | Thiết lập và cập nhật               | Chỉ đọc                                  |
+| Nutrition/body logs      | Xem/ghi trong phạm vi được phép     | Ghi/xem của mình                         |
+| Check-in                 | Review, phản hồi                    | Tạo/gửi/xem của mình                     |
+| Lịch PT                  | Tạo/sửa/xác nhận attendance         | Xem lịch mình                            |
+| Gói, thanh toán          | Quản lý, đối soát                   | Chỉ xem thông tin mình                   |
+| Ghi chú nội bộ           | Riêng PT                            | Không truy cập                           |
+| Ảnh hình thể             | Client phụ trách, có consent        | Ảnh của mình                             |
+| Role, liên kết tài khoản | Quy trình admin/invite bảo mật      | Không tự thay đổi                        |
 
 Quyền phải được enforce trên server/database, không chỉ trên UI. Không dùng service-role key để bypass RLS ở browser.
 
 ## 8. Test matrix bắt buộc
 
-| Case | Kết quả kỳ vọng |
-|---|---|
-| Anonymous gọi private API | Không trả dữ liệu |
-| Client A đổi URL/ID sang client B | Không trả dữ liệu, không mutation |
-| PT B sửa dữ liệu PT A | Bị từ chối |
-| Client A DELETE program day/exercise được giao | Không xóa dòng nào |
-| Client tự đổi role, giá gói, paid status | Bị từ chối |
-| Invite hết hạn / sai email / đã sử dụng | Không liên kết account |
-| Logout A, login B cùng browser | Không thấy cache/draft A |
-| Save workout hai lần/retry | Chỉ một session đúng |
-| Xác nhận attendance hai lần | Chỉ tính một buổi |
-| Hai request đồng thời dùng buổi cuối | Không vượt số buổi cho phép |
-| Gắn session vào package của client khác | Bị từ chối |
-| Sửa template sau khi client tập | Lịch sử không đổi |
-| Log nutrition ngày quá khứ | Tổng đúng ngày, không cộng hôm nay |
-| Backup v1 thiếu foods | Khôi phục phần hợp lệ có cảnh báo phù hợp |
-| Backup chứa store action/invalid references | Không ghi đè actions; từ chối dữ liệu sai |
-| Refresh trong active workout | Khôi phục draft đúng owner |
-| Mạng lỗi khi lưu | Có trạng thái chưa sync/retry; không giả báo success |
-| Client B đọc ảnh client A | Bị từ chối |
-| Restore database + storage | Dữ liệu/ảnh liên kết đúng |
+| Case                                           | Kết quả kỳ vọng                                      |
+| ---------------------------------------------- | ---------------------------------------------------- |
+| Anonymous gọi private API                      | Không trả dữ liệu                                    |
+| Client A đổi URL/ID sang client B              | Không trả dữ liệu, không mutation                    |
+| PT B sửa dữ liệu PT A                          | Bị từ chối                                           |
+| Client A DELETE program day/exercise được giao | Không xóa dòng nào                                   |
+| Client tự đổi role, giá gói, paid status       | Bị từ chối                                           |
+| Invite hết hạn / sai email / đã sử dụng        | Không liên kết account                               |
+| Logout A, login B cùng browser                 | Không thấy cache/draft A                             |
+| Save workout hai lần/retry                     | Chỉ một session đúng                                 |
+| Xác nhận attendance hai lần                    | Chỉ tính một buổi                                    |
+| Hai request đồng thời dùng buổi cuối           | Không vượt số buổi cho phép                          |
+| Gắn session vào package của client khác        | Bị từ chối                                           |
+| Sửa template sau khi client tập                | Lịch sử không đổi                                    |
+| Log nutrition ngày quá khứ                     | Tổng đúng ngày, không cộng hôm nay                   |
+| Backup v1 thiếu foods                          | Khôi phục phần hợp lệ có cảnh báo phù hợp            |
+| Backup chứa store action/invalid references    | Không ghi đè actions; từ chối dữ liệu sai            |
+| Refresh trong active workout                   | Khôi phục draft đúng owner                           |
+| Mạng lỗi khi lưu                               | Có trạng thái chưa sync/retry; không giả báo success |
+| Client B đọc ảnh client A                      | Bị từ chối                                           |
+| Restore database + storage                     | Dữ liệu/ảnh liên kết đúng                            |
 
 ## 9. Definition of Done chung
 

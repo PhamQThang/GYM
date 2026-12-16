@@ -1,15 +1,41 @@
-import { MutationObserver, QueryObserver, replaceEqualDeep, type QueryClient } from '@tanstack/react-query';
-import { PersonalTrackerConflict, type PersonalTrackerBackup } from '../api/personal-tracker';
-import { trackerMutation, trackerQuery, type TrackerSnapshot } from '../api/tracker-query';
+import {
+  MutationObserver,
+  QueryObserver,
+  replaceEqualDeep,
+  type QueryClient
+} from '@tanstack/react-query';
+import {
+  PersonalTrackerConflict,
+  type PersonalTrackerBackup
+} from '../api/personal-tracker';
+import {
+  trackerMutation,
+  trackerQuery,
+  type TrackerSnapshot
+} from '../api/tracker-query';
 import { createBackupPayload } from './data-management';
-import { clearTrackerDraft, readTrackerDraft, writeTrackerDraft, type TrackerDraft } from './tracker-draft';
+import {
+  clearTrackerDraft,
+  readTrackerDraft,
+  writeTrackerDraft,
+  type TrackerDraft
+} from './tracker-draft';
 import { useTrackerStore } from './tracker-store';
 
-export type TrackerSyncStatus = 'loading' | 'unavailable' | 'saved' | 'pending' | 'failed' | 'conflict';
+export type TrackerSyncStatus =
+  'loading' | 'unavailable' | 'saved' | 'pending' | 'failed' | 'conflict';
 
-export type TrackerSyncState = { status: TrackerSyncStatus; draftStored: boolean };
+export type TrackerSyncState = {
+  status: TrackerSyncStatus;
+  draftStored: boolean;
+};
 
-export function connectTracker(queryClient: QueryClient, owner: string, name: string, report: (state: TrackerSyncState) => void) {
+export function connectTracker(
+  queryClient: QueryClient,
+  owner: string,
+  name: string,
+  report: (state: TrackerSyncState) => void
+) {
   const request = new AbortController();
   const { signal } = request;
   let revision: number | undefined;
@@ -29,7 +55,7 @@ export function connectTracker(queryClient: QueryClient, owner: string, name: st
   const observer = new QueryObserver(queryClient, {
     ...options,
     refetchOnWindowFocus: () => !pending && !busy,
-    refetchOnReconnect: () => !pending && !busy,
+    refetchOnReconnect: () => !pending && !busy
   });
   const writer = new MutationObserver(queryClient, trackerMutation(owner));
 
@@ -55,10 +81,15 @@ export function connectTracker(queryClient: QueryClient, owner: string, name: st
     if (revision === undefined) return;
 
     const draft = {
-      id: draftId, owner, changeId: crypto.randomUUID(), updatedAt: Date.now(), revision, backup: pending,
+      id: draftId,
+      owner,
+      changeId: crypto.randomUUID(),
+      updatedAt: Date.now(),
+      revision,
+      backup: pending
     };
     currentDraft = draft;
-    void writeTrackerDraft(draft).then(stored => {
+    void writeTrackerDraft(draft).then((stored) => {
       if (signal.aborted || currentDraft !== draft) return;
       draftStored = stored;
       setStatus(status);
@@ -66,22 +97,39 @@ export function connectTracker(queryClient: QueryClient, owner: string, name: st
   }
 
   async function flush() {
-    if (revision === undefined || busy || conflicted || !pending || signal.aborted) return;
+    if (
+      revision === undefined ||
+      busy ||
+      conflicted ||
+      !pending ||
+      signal.aborted
+    )
+      return;
     busy = true;
     const backup = pending;
     setStatus('pending');
     try {
-      await queryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
+      await queryClient.cancelQueries({
+        queryKey: options.queryKey,
+        exact: true
+      });
       signal.throwIfAborted();
       const expectedRevision = revision;
-      const saved = await writer.mutate({ backup, revision: expectedRevision, signal }).catch(async (error: unknown) => {
-        if (!(error instanceof PersonalTrackerConflict) || signal.aborted) throw error;
-        // A previous request can commit even if the browser never receives the response.
-        const latest = await observer.refetch();
-        if (!latest.isSuccess || latest.data.revision <= expectedRevision
-          || replaceEqualDeep(latest.data.data, backup.data) !== latest.data.data) throw error;
-        return latest.data;
-      });
+      const saved = await writer
+        .mutate({ backup, revision: expectedRevision, signal })
+        .catch(async (error: unknown) => {
+          if (!(error instanceof PersonalTrackerConflict) || signal.aborted)
+            throw error;
+          // A previous request can commit even if the browser never receives the response.
+          const latest = await observer.refetch();
+          if (
+            !latest.isSuccess ||
+            latest.data.revision <= expectedRevision ||
+            replaceEqualDeep(latest.data.data, backup.data) !== latest.data.data
+          )
+            throw error;
+          return latest.data;
+        });
       if (signal.aborted) return;
 
       revision = saved.revision;
@@ -99,10 +147,17 @@ export function connectTracker(queryClient: QueryClient, owner: string, name: st
     }
   }
 
-  function loadEditor(snapshot: TrackerSnapshot, initialStatus: TrackerSyncStatus = conflicted ? 'conflict' : pending ? 'pending' : 'saved') {
+  function loadEditor(
+    snapshot: TrackerSnapshot,
+    initialStatus: TrackerSyncStatus = conflicted
+      ? 'conflict'
+      : pending
+        ? 'pending'
+        : 'saved'
+  ) {
     stopEditing?.();
     useTrackerStore.getState().importState(snapshot.data);
-    stopEditing = useTrackerStore.subscribe(next => {
+    stopEditing = useTrackerStore.subscribe((next) => {
       pending = createBackupPayload(next);
       rememberPending();
       if (!conflicted) {
@@ -116,8 +171,12 @@ export function connectTracker(queryClient: QueryClient, owner: string, name: st
   function receive(remote: TrackerSnapshot) {
     if (revision === undefined) {
       if (!draftRead) return;
-      if (recoveredDraft && remote.revision >= recoveredDraft.revision
-        && replaceEqualDeep(remote.data, recoveredDraft.backup.data) === remote.data) {
+      if (
+        recoveredDraft &&
+        remote.revision >= recoveredDraft.revision &&
+        replaceEqualDeep(remote.data, recoveredDraft.backup.data) ===
+          remote.data
+      ) {
         void clearTrackerDraft(recoveredDraft);
         recoveredDraft = undefined;
         draftStored = false;
@@ -128,7 +187,10 @@ export function connectTracker(queryClient: QueryClient, owner: string, name: st
       loadEditor({ revision, data: pending?.data ?? remote.data });
       if (pending && !conflicted) queue();
     } else if (remote.revision > revision && !busy) {
-      if (pending && replaceEqualDeep(remote.data, pending.data) !== remote.data) {
+      if (
+        pending &&
+        replaceEqualDeep(remote.data, pending.data) !== remote.data
+      ) {
         conflicted = true;
         setStatus('conflict');
       } else {
@@ -157,7 +219,7 @@ export function connectTracker(queryClient: QueryClient, owner: string, name: st
 
   const stopQuery = observer.subscribe(syncResult);
   syncResult(observer.getCurrentResult());
-  void readTrackerDraft(owner).then(recovered => {
+  void readTrackerDraft(owner).then((recovered) => {
     if (signal.aborted) return;
     draftRead = true;
     recoveredDraft = recovered?.draft;
@@ -171,7 +233,14 @@ export function connectTracker(queryClient: QueryClient, owner: string, name: st
     async reload() {
       const edits = pending;
       const result = await observer.refetch();
-      if (signal.aborted || !result.isSuccess || !result.data || pending !== edits || !conflicted) return;
+      if (
+        signal.aborted ||
+        !result.isSuccess ||
+        !result.data ||
+        pending !== edits ||
+        !conflicted
+      )
+        return;
 
       pending = null;
       conflicted = false;
@@ -186,6 +255,6 @@ export function connectTracker(queryClient: QueryClient, owner: string, name: st
       writer.reset();
       clearTimeout(timeout);
       window.removeEventListener('online', flush);
-    },
+    }
   };
 }

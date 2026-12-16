@@ -13,13 +13,13 @@ Mở `/nutrition`, người dùng thấy bữa kế tiếp, món cần ăn và s
 
 ## Mô hình nghiệp vụ
 
-| Dữ liệu | Nội dung |
-| --- | --- |
-| Mẫu bữa | Giờ dự kiến, danh sách thực phẩm và gam mẫu. Có thể tạo ba phần giống nhau hoặc mỗi phần khác nhau. |
-| Khẩu phần đã tạo | Từng món có ID ổn định, ngày tạo, số gam ban đầu và giá trị trên 100 g đã dùng khi lập kế hoạch. Ghi rõ trạng thái thực phẩm theo mục trong danh mục. |
-| Phân bổ vào bữa | Phần gam đang dự kiến ăn, tham chiếu đến món trong khẩu phần và bữa đích. Một món có thể được chia cho nhiều bữa. Dùng ID của phần gốc để theo dõi khi dời hoặc gộp. |
-| Nhật ký thực ăn | ID giao dịch xác nhận, bữa, ngày thực ăn, số gam đã ăn, tên món và kcal, protein, carb, fat tại lúc ghi. Liên kết đến phần meal prep nếu lấy từ phần đó. Giữ nhật ký cũ có lượng gam chưa xác định. |
-| Mục tiêu ngày | Kcal và macro đã áp dụng cho ngày đó. Khi chưa đặt mục tiêu, giao diện vẫn hiện đã ăn và dự kiến. |
+| Dữ liệu          | Nội dung                                                                                                                                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mẫu bữa          | Giờ dự kiến, danh sách thực phẩm và gam mẫu. Có thể tạo ba phần giống nhau hoặc mỗi phần khác nhau.                                                                                                 |
+| Khẩu phần đã tạo | Từng món có ID ổn định, ngày tạo, số gam ban đầu và giá trị trên 100 g đã dùng khi lập kế hoạch. Ghi rõ trạng thái thực phẩm theo mục trong danh mục.                                               |
+| Phân bổ vào bữa  | Phần gam đang dự kiến ăn, tham chiếu đến món trong khẩu phần và bữa đích. Một món có thể được chia cho nhiều bữa. Dùng ID của phần gốc để theo dõi khi dời hoặc gộp.                                |
+| Nhật ký thực ăn  | ID giao dịch xác nhận, bữa, ngày thực ăn, số gam đã ăn, tên món và kcal, protein, carb, fat tại lúc ghi. Liên kết đến phần meal prep nếu lấy từ phần đó. Giữ nhật ký cũ có lượng gam chưa xác định. |
+| Mục tiêu ngày    | Kcal và macro đã áp dụng cho ngày đó. Khi chưa đặt mục tiêu, giao diện vẫn hiện đã ăn và dự kiến.                                                                                                   |
 
 ### Quy tắc tính
 

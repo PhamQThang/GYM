@@ -6,7 +6,7 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:3187',
     viewport: { width: 390, height: 844 },
     timezoneId: 'Asia/Ho_Chi_Minh',
-    channel: process.env.PLAYWRIGHT_CHANNEL,
+    channel: process.env.PLAYWRIGHT_CHANNEL
   },
   webServer: {
     command: 'npm run dev -- --port 3187 --strictPort',
@@ -14,7 +14,7 @@ export default defineConfig({
     env: {
       VITE_SUPABASE_URL: 'https://nutrition-e2e.supabase.co',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_e2e_fixture',
-      VITE_SUPABASE_ANON_KEY: '',
-    },
-  },
+      VITE_SUPABASE_ANON_KEY: ''
+    }
+  }
 });

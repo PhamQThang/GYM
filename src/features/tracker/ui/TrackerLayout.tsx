@@ -15,7 +15,13 @@ import { ROUTES, WORKOUT_TABS } from '../../../shared/routing/navigation';
 
 const TrackerProgress = lazy(() => import('../../progress/ui/TrackerProgress'));
 
-export default function TrackerLayout({ connection, syncStatus }: { connection: ReactNode; syncStatus: TrackerSyncStatus }) {
+export default function TrackerLayout({
+  connection,
+  syncStatus
+}: {
+  connection: ReactNode;
+  syncStatus: TrackerSyncStatus;
+}) {
   const [today, setToday] = useState(() => toLocalDateKey(new Date()));
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -38,12 +44,39 @@ export default function TrackerLayout({ connection, syncStatus }: { connection: 
   }, []);
 
   return (
-    <DashboardLayout sidebar={<Sidebar />} header={<><Header today={today} />{connection}</>} mobileNav={<BottomNav />}>
-      <Suspense fallback={<div className="flex items-center justify-center min-h-[50vh]"><div className="w-8 h-8 md:w-10 md:h-10 border-4 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin"></div></div>}>
+    <DashboardLayout
+      sidebar={<Sidebar />}
+      header={
+        <>
+          <Header today={today} />
+          {connection}
+        </>
+      }
+      mobileNav={<BottomNav />}
+    >
+      <Suspense
+        fallback={
+          <div className="flex items-center justify-center min-h-[50vh]">
+            <div className="w-8 h-8 md:w-10 md:h-10 border-4 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin"></div>
+          </div>
+        }
+      >
         <Routes>
-          <Route path={ROUTES.overview} element={<TrackerOverview today={today} />} />
-          {WORKOUT_TABS.map(({ path }) => <Route key={path} path={path} element={<TrackerWorkout syncStatus={syncStatus} />} />)}
-          <Route path={ROUTES.nutrition} element={<TrackerNutrition today={today} />} />
+          <Route
+            path={ROUTES.overview}
+            element={<TrackerOverview today={today} />}
+          />
+          {WORKOUT_TABS.map(({ path }) => (
+            <Route
+              key={path}
+              path={path}
+              element={<TrackerWorkout syncStatus={syncStatus} />}
+            />
+          ))}
+          <Route
+            path={ROUTES.nutrition}
+            element={<TrackerNutrition today={today} />}
+          />
           <Route path={ROUTES.progress} element={<TrackerProgress />} />
           <Route path={ROUTES.history} element={<TrackerHistory />} />
           <Route path={ROUTES.settings} element={<Settings />} />

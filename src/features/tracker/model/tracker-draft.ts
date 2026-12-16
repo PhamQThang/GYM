@@ -1,4 +1,7 @@
-import { readPersonalTrackerBackup, type PersonalTrackerBackup } from '../api/personal-tracker';
+import {
+  readPersonalTrackerBackup,
+  type PersonalTrackerBackup
+} from '../api/personal-tracker';
 import { createBackupPayload } from './data-management';
 
 export type TrackerDraft = {
@@ -18,7 +21,9 @@ function openDrafts() {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('pulse-tracker-drafts', 1);
     request.onupgradeneeded = () => {
-      request.result.createObjectStore(storeName, { keyPath: 'id' }).createIndex('owner', 'owner');
+      request.result
+        .createObjectStore(storeName, { keyPath: 'id' })
+        .createIndex('owner', 'owner');
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -29,7 +34,7 @@ function openDrafts() {
       resolve(db);
     };
     request.onerror = () => reject(request.error);
-  }).catch(error => {
+  }).catch((error) => {
     database = undefined;
     throw error;
   });
@@ -39,7 +44,12 @@ function openDrafts() {
 function decode(draft: TrackerDraft) {
   if (!Number.isSafeInteger(draft.revision) || draft.revision < 1) return null;
   try {
-    return { ...draft, backup: createBackupPayload(readPersonalTrackerBackup(draft.backup, draft.owner)) };
+    return {
+      ...draft,
+      backup: createBackupPayload(
+        readPersonalTrackerBackup(draft.backup, draft.owner)
+      )
+    };
   } catch {
     return null;
   }
@@ -49,11 +59,17 @@ function legacyKey(owner: string) {
   return `pulse-personal-cloud:${owner}`;
 }
 
-export async function readTrackerDraft(owner: string): Promise<{ draft: TrackerDraft; durable: boolean } | null> {
+export async function readTrackerDraft(
+  owner: string
+): Promise<{ draft: TrackerDraft; durable: boolean } | null> {
   try {
     const db = await openDrafts();
     const records = await new Promise<TrackerDraft[]>((resolve, reject) => {
-      const request = db.transaction(storeName).objectStore(storeName).index('owner').getAll(owner);
+      const request = db
+        .transaction(storeName)
+        .objectStore(storeName)
+        .index('owner')
+        .getAll(owner);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -66,15 +82,24 @@ export async function readTrackerDraft(owner: string): Promise<{ draft: TrackerD
   }
 
   try {
-    const legacy = JSON.parse(sessionStorage.getItem(legacyKey(owner)) ?? 'null') as Pick<TrackerDraft, 'revision' | 'backup'> | null;
+    const legacy = JSON.parse(
+      sessionStorage.getItem(legacyKey(owner)) ?? 'null'
+    ) as Pick<TrackerDraft, 'revision' | 'backup'> | null;
     if (!legacy) return null;
     const draft = decode({
-      ...legacy, owner, id: crypto.randomUUID(), updatedAt: Date.now(), changeId: crypto.randomUUID(),
+      ...legacy,
+      owner,
+      id: crypto.randomUUID(),
+      updatedAt: Date.now(),
+      changeId: crypto.randomUUID()
     });
     if (!draft) return null;
     const durable = await writeTrackerDraft(draft);
     if (durable) await clearTrackerDraft({ ...draft, legacySession: true });
-    return { draft: durable ? draft : { ...draft, legacySession: true }, durable };
+    return {
+      draft: durable ? draft : { ...draft, legacySession: true },
+      durable
+    };
   } catch {
     return null;
   }
@@ -96,19 +121,26 @@ async function updateDrafts(update: (store: IDBObjectStore) => void) {
 }
 
 export function writeTrackerDraft(draft: TrackerDraft) {
-  return updateDrafts(store => { store.put(draft); });
+  return updateDrafts((store) => {
+    store.put(draft);
+  });
 }
 
 export async function clearTrackerDraft(draft: TrackerDraft) {
   if (draft.legacySession) {
-    try { sessionStorage.removeItem(legacyKey(draft.owner)); } catch { /* Browser storage is unavailable. */ }
+    try {
+      sessionStorage.removeItem(legacyKey(draft.owner));
+    } catch {
+      /* Browser storage is unavailable. */
+    }
     return;
   }
-  await updateDrafts(store => {
+  await updateDrafts((store) => {
     const request = store.get(draft.id);
     request.onsuccess = () => {
       const current = request.result as TrackerDraft | undefined;
-      if (current?.owner === draft.owner && current.changeId === draft.changeId) store.delete(draft.id);
+      if (current?.owner === draft.owner && current.changeId === draft.changeId)
+        store.delete(draft.id);
     };
   });
 }

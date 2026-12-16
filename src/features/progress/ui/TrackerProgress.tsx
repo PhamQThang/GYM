@@ -13,6 +13,19 @@ export default function TrackerProgress() {
   const workoutExercises = useTrackerStore((s) => s.workoutExercises);
   const exercises = useTrackerStore((s) => s.exercises);
 
-  return <Progress {...{ weightLogs, mealItems, workoutHistory, setHistory, workoutExercises, exercises }} user={getTrackerDisplayUser(user)}
-    onLogWeight={logWeight} onExport={() => exportWeightCSV(weightLogs)} />;
+  return (
+    <Progress
+      {...{
+        weightLogs,
+        mealItems,
+        workoutHistory,
+        setHistory,
+        workoutExercises,
+        exercises
+      }}
+      user={getTrackerDisplayUser(user)}
+      onLogWeight={logWeight}
+      onExport={() => exportWeightCSV(weightLogs)}
+    />
+  );
 }
