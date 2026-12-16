@@ -186,9 +186,9 @@ test('kết thúc buổi tập, tải lại tổng kết và xem đúng một b�
   );
   await page.getByRole('button', { name: 'Xem Lịch Sử' }).click();
   await expect(page).toHaveURL('/history');
-  await expect(page.getByText('7 buổi tập đã hoàn thành')).toBeVisible();
+  await expect(page.getByText('7 buổi tập trong tháng')).toBeVisible();
   await page
-    .getByRole('button', { name: /Xem Chi Tiết/ })
+    .getByRole('button', { name: /Xem chi tiết/i })
     .first()
     .click();
   await expect(
@@ -296,7 +296,11 @@ test.describe('lịch sử buổi dở theo giờ thiết bị', () => {
     const sessionId = api.current()!.data.activeSession!.id;
     const nav = page.getByRole('navigation', { name: 'Điều hướng phụ' });
     const historyLink = nav.getByRole('link', { name: 'Lịch Sử' });
-    const historyRows = page.getByRole('button', { name: /Xem Chi Tiết/ });
+    const historyRows = page.getByRole('button', { name: /Xem chi tiết/i });
+    const sessionCard = page.getByRole('article').filter({ has: historyRows });
+    const startDay = page
+      .getByRole('region', { name: 'Lịch tập theo tháng' })
+      .getByRole('button', { name: /^09 tháng 12/ });
     await historyLink.click();
     await expect(
       page.getByRole('heading', { name: 'Lịch sử tập luyện' })
@@ -318,14 +322,15 @@ test.describe('lịch sử buổi dở theo giờ thiết bị', () => {
 
     await page.clock.setFixedTime(endTime);
     await page.reload();
+    await startDay.click();
     await expect(historyRows).toHaveCount(1);
-    await expect(historyRows).toContainText('Chưa hoàn thành');
-    await expect(historyRows).toContainText('400 kg');
-    await expect(historyRows.locator('time')).toHaveAttribute(
+    await expect(sessionCard).toContainText('Chưa hoàn thành');
+    await expect(sessionCard).toContainText('400 kg');
+    await expect(page.locator('main time')).toHaveAttribute(
       'datetime',
       '2026-12-09'
     );
-    await expect(historyRows.locator('time')).toContainText('09');
+    await expect(page.locator('main time')).toContainText('09');
     await historyRows.click();
     await expect(
       page.getByRole('heading', { name: 'Push', exact: true })
@@ -364,13 +369,127 @@ test.describe('lịch sử buổi dở theo giờ thiết bị', () => {
       ]);
     await page.getByRole('button', { name: 'Xem Lịch Sử' }).click();
     await page.reload();
+    await startDay.click();
     await expect(historyRows).toHaveCount(1);
-    await expect(historyRows.locator('time')).toHaveAttribute(
+    await expect(page.locator('main time')).toHaveAttribute(
       'datetime',
       '2026-12-09'
     );
-    await expect(historyRows).not.toContainText('Chưa hoàn thành');
-    await expect(page.getByText('1 buổi tập đã hoàn thành')).toBeVisible();
+    await expect(sessionCard).not.toContainText('Chưa hoàn thành');
+    await expect(page.getByText('1 buổi tập trong tháng')).toBeVisible();
+  });
+});
+
+test.describe('lịch sử theo tháng', () => {
+  test.use({ viewport: { width: 320, height: 760 }, hasTouch: true });
+
+  test('đổi tháng, chọn ngày và xem từng buổi bằng cảm ứng và bàn phím', async ({
+    page,
+    context
+  }) => {
+    const initial = workoutFixture();
+    const saved: WorkoutSession = {
+      ...initial.data.workoutHistory[0]!,
+      id: 'same-day-saved',
+      workout_day_name: 'Buổi sáng',
+      start_time: '2026-12-09T03:00:00Z',
+      end_time: '2026-12-09T03:20:00Z'
+    };
+    initial.data.workoutHistory.push(saved);
+    initial.data.setHistory.push({
+      ...initial.data.setHistory[0]!,
+      id: 'same-day-set',
+      session_id: saved.id,
+      weight: 40,
+      reps: 8
+    });
+    initial.data.activeSession = {
+      id: 'same-day-active',
+      user_id: owner,
+      workout_day_id: dayId,
+      workout_day_name: 'Buổi trưa',
+      start_time: '2026-12-09T04:30:00Z',
+      status: 'IN_PROGRESS',
+      total_volume: 0,
+      exercise_substitutions: { [slotId]: fallbackId }
+    };
+    initial.data.activeSets = [
+      {
+        ...initial.data.setHistory[0]!,
+        id: 'same-day-active-set',
+        session_id: 'same-day-active',
+        weight: 30,
+        reps: 9
+      }
+    ];
+    await mockTracker(context, { initial });
+    await page.clock.setFixedTime(fixedTime);
+    await page.goto('/history');
+
+    const calendar = page.getByRole('region', { name: 'Lịch tập theo tháng' });
+    const day = (label: string) =>
+      calendar.getByRole('button', {
+        name: new RegExp('^' + label + ' tháng 12')
+      });
+    const workoutDetails = page.getByRole('button', { name: /Xem chi tiết/i });
+    await expect(
+      calendar.getByRole('heading', { name: 'Tháng 12 năm 2026' })
+    ).toBeVisible();
+    await expect(calendar.getByText('8 buổi tập trong tháng')).toBeVisible();
+    await expect(day('09')).toHaveAccessibleName(
+      /2 buổi tập.*chưa hoàn thành/i
+    );
+    await expect(workoutDetails).toHaveCount(2);
+    await expect(page.getByText(fallbackName, { exact: true })).toBeVisible();
+    await expect(page.getByText('30 kg × 9')).toBeVisible();
+    await expect(page.getByText('40 kg × 8')).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator('main')
+          .evaluate((main) => main.scrollWidth - main.clientWidth)
+      )
+      .toBe(0);
+
+    await day('05').tap();
+    await expect(day('05')).toHaveAttribute('aria-pressed', 'true');
+    await expect(workoutDetails).toHaveCount(1);
+    const nextMonth = calendar.getByRole('button', { name: 'Tháng sau' });
+    await nextMonth.tap();
+    await expect(
+      calendar.getByRole('heading', { name: 'Tháng 1 năm 2027' })
+    ).toBeVisible();
+    await expect(calendar.getByText('0 buổi tập trong tháng')).toBeVisible();
+    await expect(
+      page.getByText('Không có buổi tập nào trong ngày này.')
+    ).toBeVisible();
+
+    await calendar.getByRole('button', { name: 'Tháng trước' }).press('Enter');
+    await expect(
+      calendar.getByRole('heading', { name: 'Tháng 12 năm 2026' })
+    ).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(nextMonth).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(day('01')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowRight');
+    await expect(day('09')).toBeFocused();
+    await expect(day('09')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Tab');
+    await expect(workoutDetails.first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByRole('heading', { name: fallbackName })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('row', { name: /Hiệp 1.*30.*9/ })
+    ).toBeVisible();
+    const back = page.getByRole('button', { name: 'Quay Lại Lịch Sử' });
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(day('09')).toHaveAttribute('aria-pressed', 'true');
+    await expect(workoutDetails.first()).toBeFocused();
   });
 });
 
@@ -823,7 +942,7 @@ for (const width of [390, 320, 1280]) {
     await expect(page).toHaveURL(/\/history$/);
     await page.reload();
     await page
-      .getByRole('button', { name: /Xem Chi Tiết/ })
+      .getByRole('button', { name: /Xem chi tiết/i })
       .first()
       .click();
     await expect(

@@ -8,8 +8,11 @@ import {
   History
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { WorkoutSet, WorkoutHistoryData } from '../../tracker/model/types';
-import type { WorkoutHistoryEntry } from '../../history/model/workout-history';
+import type { WorkoutHistoryData } from '../../tracker/model/types';
+import {
+  getWorkoutExerciseGroups,
+  type WorkoutHistoryEntry
+} from '../../history/model/workout-history';
 import {
   durationMinutes,
   formatVietnamDate,
@@ -42,17 +45,10 @@ export default function WorkoutDetail({
   const prCount = prIds.size;
   const adherence = getWorkoutAdherence(session, sessionSets);
 
-  // Group sets by workout_exercise_id
-  const exerciseGroups = new Map<string, WorkoutSet[]>();
-  for (const set of sessionSets) {
-    const existing = exerciseGroups.get(set.workout_exercise_id) ?? [];
-    existing.push(set);
-    exerciseGroups.set(set.workout_exercise_id, existing);
-  }
-
-  // Sort groups by set_number of first set
-  const sortedGroups = Array.from(exerciseGroups.entries()).sort(
-    (a, b) => (a[1][0]?.set_number ?? 0) - (b[1][0]?.set_number ?? 0)
+  const exerciseGroups = getWorkoutExerciseGroups(
+    entry,
+    workoutExercises,
+    exercises
   );
 
   return (
@@ -60,6 +56,8 @@ export default function WorkoutDetail({
       {/* Back button + header */}
       <div>
         <button
+          type="button"
+          autoFocus
           onClick={onBack}
           className="flex items-center gap-2 text-sm text-[var(--color-text-muted)] hover:text-text-main transition-colors mb-6"
         >
@@ -155,86 +153,78 @@ export default function WorkoutDetail({
       )}
 
       {/* Exercise breakdown */}
-      {sortedGroups.length === 0 && (
+      {exerciseGroups.length === 0 && (
         <Card className="text-center py-12 text-[var(--color-text-muted)]">
           Không có hiệp tập nào được hoàn thành trong buổi này.
         </Card>
       )}
 
       <div className="space-y-4">
-        {sortedGroups.map(([weId, sets], index) => {
-          const we = workoutExercises.find((w) => w.id === weId);
-          const ex = exercises.find(
-            (e) => e.id === (sets[0]?.exercise_id ?? we?.exercise_id)
-          );
-          const originalName =
-            ex && we && ex.id !== we.exercise_id
-              ? exercises.find((e) => e.id === we.exercise_id)?.name
-              : undefined;
-          const exerciseName = ex?.name ?? 'Bài Tập';
-          const muscleGroup = ex?.primary_muscle ?? '';
-          const groupVolume = sets.reduce(
-            (acc, s) => acc + s.weight * s.reps,
-            0
-          );
+        {exerciseGroups.map(
+          (
+            { slotId, exerciseName, muscleGroup, originalName, sets },
+            index
+          ) => {
+            const groupVolume = sets.reduce(
+              (acc, s) => acc + s.weight * s.reps,
+              0
+            );
 
-          return (
-            <div
-              key={weId}
-              className="bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-2xl overflow-hidden"
-            >
-              {/* Exercise header */}
-              <div className="flex items-center justify-between gap-3 p-5 bg-[var(--color-card-bg)] border-b border-[var(--color-border)]">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="w-10 h-10 shrink-0 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-xs font-bold text-blue-400">
-                    {index + 1}
-                  </div>
-                  <div className="min-w-0 break-words">
-                    <h4 className="font-bold text-base">{exerciseName}</h4>
-                    {originalName && (
-                      <p className="text-xs text-[var(--color-text-muted)]">
-                        Thay cho {originalName}
+            return (
+              <div
+                key={slotId}
+                className="bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-2xl overflow-hidden"
+              >
+                {/* Exercise header */}
+                <div className="flex items-center justify-between gap-3 p-5 bg-[var(--color-card-bg)] border-b border-[var(--color-border)]">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="w-10 h-10 shrink-0 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-xs font-bold text-blue-400">
+                      {index + 1}
+                    </div>
+                    <div className="min-w-0 break-words">
+                      <h4 className="font-bold text-base">{exerciseName}</h4>
+                      {originalName && (
+                        <p className="text-xs text-[var(--color-text-muted)]">
+                          Thay cho {originalName}
+                        </p>
+                      )}
+                      <p className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest mt-0.5">
+                        {muscleGroup}
                       </p>
-                    )}
-                    <p className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest mt-0.5">
-                      {muscleGroup}
-                    </p>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="text-xs font-bold text-[var(--color-primary)]">
+                      {groupVolume.toLocaleString()} kg
+                    </div>
+                    <div className="text-[10px] text-[var(--color-text-muted)]">
+                      {sets.length} hiệp
+                    </div>
                   </div>
                 </div>
-                <div className="shrink-0 text-right">
-                  <div className="text-xs font-bold text-[var(--color-primary)]">
-                    {groupVolume.toLocaleString()} kg
-                  </div>
-                  <div className="text-[10px] text-[var(--color-text-muted)]">
-                    {sets.length} hiệp
-                  </div>
-                </div>
-              </div>
 
-              {/* Sets table */}
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[400px]">
-                  <thead>
-                    <tr className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest border-b border-[var(--color-border)]">
-                      <th className="py-3 px-5 font-semibold">HIỆP</th>
-                      <th className="py-3 px-5 font-semibold text-center">
-                        TẢI (KG)
-                      </th>
-                      <th className="py-3 px-5 font-semibold text-center">
-                        SỐ LẦN
-                      </th>
-                      <th className="py-3 px-5 font-semibold text-center">
-                        KHỐI LƯỢNG
-                      </th>
-                      <th className="py-3 px-5 font-semibold text-center">
-                        TRẠNG THÁI
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sets
-                      .sort((a, b) => a.set_number - b.set_number)
-                      .map((set) => (
+                {/* Sets table */}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse min-w-[400px]">
+                    <thead>
+                      <tr className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest border-b border-[var(--color-border)]">
+                        <th className="py-3 px-5 font-semibold">HIỆP</th>
+                        <th className="py-3 px-5 font-semibold text-center">
+                          TẢI (KG)
+                        </th>
+                        <th className="py-3 px-5 font-semibold text-center">
+                          SỐ LẦN
+                        </th>
+                        <th className="py-3 px-5 font-semibold text-center">
+                          KHỐI LƯỢNG
+                        </th>
+                        <th className="py-3 px-5 font-semibold text-center">
+                          TRẠNG THÁI
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sets.map((set) => (
                         <tr
                           key={set.id}
                           className="border-b border-[var(--color-border)]/40 last:border-0 hover:bg-[var(--color-card-bg)]/50 transition-colors"
@@ -264,12 +254,13 @@ export default function WorkoutDetail({
                           </td>
                         </tr>
                       ))}
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          }
+        )}
       </div>
     </div>
   );

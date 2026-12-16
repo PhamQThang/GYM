@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { getWorkoutHistoryEntries } from '@/src/features/history/model/workout-history';
+import {
+  getWorkoutExerciseGroups,
+  getWorkoutHistoryEntries
+} from '@/src/features/history/model/workout-history';
 import type {
   WorkoutSession,
   WorkoutSet
@@ -36,6 +39,41 @@ const completedSession: WorkoutSession = {
   end_time: endTime,
   total_volume: 320
 };
+
+it('groups recorded sets in order under the actual substituted exercise', () => {
+  const secondSet = {
+    ...completedSet,
+    id: 'second',
+    set_number: 2,
+    weight: 35
+  };
+  const groups = getWorkoutExerciseGroups(
+    {
+      session: {
+        ...completedSession,
+        exercise_substitutions: { 'slot-1': 'replacement' }
+      },
+      completedSets: [secondSet, completedSet],
+      dateKey: '2026-12-09',
+      totalVolume: 600
+    },
+    [{ id: 'slot-1', exercise_id: 'original' }],
+    [
+      { id: 'original', name: 'Đẩy ngực', primary_muscle: 'Ngực' },
+      { id: 'replacement', name: 'Ép ngực', primary_muscle: 'Ngực' }
+    ]
+  );
+
+  expect(groups).toEqual([
+    {
+      slotId: 'slot-1',
+      exerciseName: 'Ép ngực',
+      originalName: 'Đẩy ngực',
+      muscleGroup: 'Ngực',
+      sets: [completedSet, secondSet]
+    }
+  ]);
+});
 
 describe('getWorkoutHistoryEntries', () => {
   it('omits a started session without a completed set', () => {
