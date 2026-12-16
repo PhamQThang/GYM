@@ -42,6 +42,7 @@ function fixture(initialSession: Session | null = null) {
       client: null
     })),
     signIn: vi.fn(async () => session('A')),
+    signUp: vi.fn(async () => ({ needsConfirmation: true })),
     signInWithGoogle: vi.fn(async () => {}),
     signOut: vi.fn(async () => {
       callback?.('SIGNED_OUT', null);
@@ -67,6 +68,100 @@ async function settle() {
 describe('auth lifecycle and isolation', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it('returns the signup result and stays signed out while awaiting confirmation', async () => {
+    const f = fixture();
+    f.controller.start();
+    await settle();
+    await expect(
+      f.controller.signUp('user@example.test', 'password', 'Người thử')
+    ).resolves.toEqual({ needsConfirmation: true });
+    expect(f.service.signUp).toHaveBeenCalledExactlyOnceWith(
+      'user@example.test',
+      'password',
+      'Người thử'
+    );
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'signedOut',
+      session: null,
+      error: null
+    });
+  });
+
+  it('returns to signed out and exposes an action failure for retry', async () => {
+    const f = fixture();
+    f.controller.start();
+    await settle();
+    vi.mocked(f.service.signUp).mockRejectedValueOnce(new Error('network'));
+    await expect(
+      f.controller.signUp('user@example.test', 'password', 'Người thử')
+    ).rejects.toThrow('network');
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'signedOut',
+      session: null,
+      error: 'network'
+    });
+  });
+
+  it('keeps an immediate session published by the auth event', async () => {
+    const f = fixture();
+    f.controller.start();
+    await settle();
+    vi.mocked(f.service.signUp).mockImplementationOnce(async () => {
+      f.emit('SIGNED_IN', session('A'));
+      return { needsConfirmation: false };
+    });
+    await expect(
+      f.controller.signUp('user@example.test', 'password', 'Người thử')
+    ).resolves.toEqual({ needsConfirmation: false });
+    await settle();
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'ready',
+      session: session('A')
+    });
+  });
+
+  it('reads the immediate session when the auth event has not arrived', async () => {
+    const f = fixture();
+    f.controller.start();
+    await settle();
+    vi.mocked(f.service.signUp).mockResolvedValueOnce({
+      needsConfirmation: false
+    });
+    vi.mocked(f.service.getSession).mockResolvedValueOnce(session('A'));
+    await expect(
+      f.controller.signUp('user@example.test', 'password', 'Người thử')
+    ).resolves.toEqual({ needsConfirmation: false });
+    await settle();
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'ready',
+      session: session('A')
+    });
+  });
+
+  it('does not overwrite a newer session when an older signup fails', async () => {
+    const f = fixture();
+    f.controller.start();
+    await settle();
+    const pending = deferred<{ needsConfirmation: boolean }>();
+    vi.mocked(f.service.signUp).mockReturnValueOnce(pending.promise);
+    const registration = f.controller.signUp(
+      'user@example.test',
+      'password',
+      'Người thử'
+    );
+    await settle();
+    f.emit('SIGNED_IN', session('B'));
+    const rejected = expect(registration).rejects.toThrow('network');
+    pending.reject(new Error('network'));
+    await rejected;
+    await settle();
+    expect(f.controller.getSnapshot()).toMatchObject({
+      status: 'ready',
+      session: session('B'),
+      error: null
+    });
+  });
 
   it('supports PT without self-client and uses only the server role', async () => {
     const f = fixture(session('A'));

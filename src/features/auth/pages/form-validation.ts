@@ -13,6 +13,28 @@ export function validateNewPassword(
   return null;
 }
 
+export function validateSignUp(
+  fullName: string,
+  email: string,
+  password: string,
+  confirmation: string
+): {
+  field: 'fullName' | 'email' | 'password' | 'confirmation';
+  message: string;
+} | null {
+  if (!fullName.trim())
+    return { field: 'fullName', message: 'Vui lòng nhập họ và tên.' };
+  const emailError = validateEmail(email);
+  if (emailError) return { field: 'email', message: emailError };
+  const passwordError = validateNewPassword(password, confirmation);
+  if (passwordError)
+    return {
+      field: password.length < 8 ? 'password' : 'confirmation',
+      message: passwordError
+    };
+  return null;
+}
+
 /** Never render raw provider messages: these can contain URLs or account details. */
 export function authActionError(error: unknown): string {
   const code = error instanceof Error ? error.message.toLowerCase() : '';

@@ -10,11 +10,13 @@ import type {
 import {
   AuthCallbackPage,
   LoginPage,
-  ResetPasswordPage
+  ResetPasswordPage,
+  SignUpPage
 } from '@/src/features/auth/pages/index';
 import {
   validateEmail,
-  validateNewPassword
+  validateNewPassword,
+  validateSignUp
 } from '@/src/features/auth/pages/form-validation';
 
 const signedOut: AuthState = {
@@ -28,6 +30,7 @@ function render(page: ReactNode, overrides: Partial<AuthState> = {}) {
   const context: AuthContextValue = {
     state: { ...signedOut, ...overrides },
     signIn: vi.fn(),
+    signUp: vi.fn(),
     signOut: vi.fn(),
     requestPasswordReset: vi.fn(),
     signInWithGoogle: vi.fn(),
@@ -47,9 +50,22 @@ describe('personal tracker authentication pages', () => {
     expect(markup).toContain('Tiếp tục với Google');
     expect(markup).toContain('autoComplete="current-password"');
     expect(markup).toContain('href="/forgot-password"');
+    expect(markup).toContain('href="/signup"');
     const loading = render(<LoginPage />, { status: 'loading' });
     expect(loading).toContain('Đang kiểm tra tài khoản');
     expect(loading).not.toContain('<form');
+  });
+
+  it('renders all signup fields and a return to login', () => {
+    const markup = render(<SignUpPage />);
+    expect(markup).toContain('Tạo tài khoản');
+    expect(markup).toContain('autoComplete="name"');
+    expect(markup).toContain('autoComplete="email"');
+    expect(markup.match(/autoComplete="new-password"/g)).toHaveLength(2);
+    expect(markup).toContain('href="/login"');
+    expect(render(<SignUpPage />, { status: 'loading' })).not.toContain(
+      '<form'
+    );
   });
 
   it('only shows the password update form in a recovery session', () => {
@@ -75,6 +91,20 @@ describe('personal tracker authentication pages', () => {
 });
 
 describe('auth input validation', () => {
+  it('identifies the first signup field that needs correction', () => {
+    expect(validateSignUp(' ', '', '', '')?.field).toBe('fullName');
+    expect(validateSignUp('Tên', 'invalid@', '', '')?.field).toBe('email');
+    expect(
+      validateSignUp('Tên', 'user@example.test', 'short', 'short')?.field
+    ).toBe('password');
+    expect(
+      validateSignUp('Tên', 'user@example.test', 'password', '')?.field
+    ).toBe('confirmation');
+    expect(
+      validateSignUp(' Tên ', ' user@example.test ', 'password', 'password')
+    ).toBeNull();
+  });
+
   it('validates email and a matching new password', () => {
     expect(validateEmail(' user@example.test ')).toBeNull();
     expect(validateEmail('user@')).not.toBeNull();

@@ -6,7 +6,8 @@ import {
   AuthCallbackPage,
   ForgotPasswordPage,
   LoginPage,
-  ResetPasswordPage
+  ResetPasswordPage,
+  SignUpPage
 } from '../features/auth/pages';
 import {
   AuthFrame,
@@ -67,6 +68,7 @@ export default function TrackerRoutes() {
       >
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignUpPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />

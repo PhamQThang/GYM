@@ -21,6 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       signIn: controller.signIn,
+      signUp: controller.signUp,
       signInWithGoogle: controller.signInWithGoogle,
       signOut: controller.signOut,
       requestPasswordReset: controller.requestPasswordReset,

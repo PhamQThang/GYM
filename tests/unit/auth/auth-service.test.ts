@@ -8,6 +8,7 @@ function fixture() {
     initialize: vi.fn(async () => ({ error: null })),
     getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
     signInWithPassword: vi.fn(),
+    signUp: vi.fn(),
     signInWithOAuth: vi.fn(async () => ({ error: null })),
     signOut: vi.fn(async () => ({ error: null })),
     resetPasswordForEmail: vi.fn(async () => ({ error: null })),
@@ -41,6 +42,67 @@ describe('Supabase auth service', () => {
     })
   );
   afterEach(() => vi.unstubAllGlobals());
+
+  it('registers trimmed email and name with a same-origin confirmation callback', async () => {
+    const f = fixture();
+    f.auth.signUp.mockResolvedValue({
+      data: { session: null, user: { identities: [{ id: 'new' }] } },
+      error: null
+    });
+    await expect(
+      f.service.signUp(' user@example.test ', ' password ', ' Người thử ')
+    ).resolves.toEqual({ needsConfirmation: true });
+    expect(f.auth.signUp).toHaveBeenCalledExactlyOnceWith({
+      email: 'user@example.test',
+      password: ' password ',
+      options: {
+        emailRedirectTo: 'https://gym.example/auth/callback',
+        data: { full_name: 'Người thử' }
+      }
+    });
+  });
+
+  it('treats an obfuscated existing account as a pending confirmation', async () => {
+    const f = fixture();
+    f.auth.signUp.mockResolvedValue({
+      data: { session: null, user: { identities: [] } },
+      error: null
+    });
+    await expect(
+      f.service.signUp('user@example.test', 'password', 'Người thử')
+    ).resolves.toEqual({ needsConfirmation: true });
+  });
+
+  it.each(['user_already_exists', 'email_exists'])(
+    'gives the same confirmation result for provider code %s',
+    async (code) => {
+      const f = fixture();
+      f.auth.signUp.mockResolvedValue({
+        data: { session: null, user: null },
+        error: Object.assign(new Error('User already registered'), { code })
+      });
+      await expect(
+        f.service.signUp('user@example.test', 'password', 'Người thử')
+      ).resolves.toEqual({ needsConfirmation: true });
+    }
+  );
+
+  it('reports an immediate session and propagates other signup errors', async () => {
+    const f = fixture();
+    const error = new Error('network');
+    f.auth.signUp
+      .mockResolvedValueOnce({
+        data: { session: { access_token: 'mock' }, user: { identities: [{}] } },
+        error: null
+      })
+      .mockResolvedValueOnce({ error });
+    await expect(
+      f.service.signUp('user@example.test', 'password', 'Người thử')
+    ).resolves.toEqual({ needsConfirmation: false });
+    await expect(
+      f.service.signUp('user@example.test', 'password', 'Người thử')
+    ).rejects.toBe(error);
+  });
 
   it('starts Google OAuth with a fixed same-origin callback and account picker', async () => {
     const f = fixture();

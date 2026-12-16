@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth-context';
 import { AuthFrame, AuthLoading, AuthNotice } from './AuthFrame';
 import { LoginForm } from './LoginForm';
@@ -31,6 +31,15 @@ export function LoginPage() {
             </summary>
             <LoginForm />
           </details>
+          <p className="border-t border-[var(--color-border)] pt-3 text-sm text-[var(--color-text-muted)]">
+            Chưa có tài khoản?{' '}
+            <Link
+              to="/signup"
+              className="inline-flex min-h-11 items-center rounded-sm font-semibold text-[var(--color-primary)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+            >
+              Đăng ký
+            </Link>
+          </p>
         </>
       )}
     </AuthFrame>

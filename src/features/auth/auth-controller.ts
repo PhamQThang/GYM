@@ -211,6 +211,39 @@ export class AuthController implements AuthActions {
     }
   };
 
+  signUp: AuthActions['signUp'] = async (email, password, fullName) => {
+    if (!this.active) throw new Error('Đăng nhập cloud chưa được bật.');
+    if (this.state.session) throw new Error('Hãy đăng xuất để đổi tài khoản.');
+    const action = ++this.actionGeneration;
+    this.logoutBarrier = false;
+    this.recoveryUserId = null;
+    this.invalidate();
+    this.publish(blank('loading'));
+    try {
+      const service = await this.service();
+      if (!this.active || action !== this.actionGeneration)
+        throw new Error('Phiên tài khoản đã thay đổi. Vui lòng thử lại.');
+      const result = await service.signUp(email, password, fullName);
+      if (this.active && action === this.actionGeneration) {
+        const session = result.needsConfirmation
+          ? null
+          : await service.getSession();
+        if (this.active && action === this.actionGeneration) {
+          if (!result.needsConfirmation && !session)
+            throw new Error('Chưa nhận được phiên đăng nhập.');
+          this.applySession(session);
+        }
+      }
+      return result;
+    } catch (error) {
+      if (this.active && action === this.actionGeneration) {
+        this.invalidate();
+        this.publish({ ...blank('signedOut'), error: message(error) });
+      }
+      throw error;
+    }
+  };
+
   signOut = async (): Promise<void> => {
     if (!this.active) throw new Error('Đăng nhập cloud chưa được bật.');
     // Clear identity immediately, even if the network request fails.

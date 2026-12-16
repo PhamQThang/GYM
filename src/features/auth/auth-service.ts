@@ -92,6 +92,26 @@ export function createAuthService(
       if (!data.session) throw new Error('Chưa nhận được phiên đăng nhập.');
       return data.session;
     },
+    async signUp(email, password, fullName) {
+      const { data, error } = await client.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: new URL('/auth/callback', window.location.origin)
+            .href,
+          data: { full_name: fullName.trim() }
+        }
+      });
+      if (
+        error?.code === 'user_already_exists' ||
+        error?.code === 'email_exists'
+      )
+        return { needsConfirmation: true };
+      if (error) throw error;
+      return {
+        needsConfirmation: data.user?.identities?.length === 0 || !data.session
+      };
+    },
     async signInWithGoogle() {
       const { error } = await client.auth.signInWithOAuth({
         provider: 'google',

@@ -27,6 +27,12 @@ export interface AuthState {
   error: string | null;
 }
 
+type SignUp = (
+  email: string,
+  password: string,
+  fullName: string
+) => Promise<{ needsConfirmation: boolean }>;
+
 export interface AuthService {
   getSession(): Promise<Session | null>;
   subscribe(
@@ -37,6 +43,7 @@ export interface AuthService {
     signal: AbortSignal
   ): Promise<{ profile: AuthProfile | null; client: ClientLink | null }>;
   signIn(email: string, password: string): Promise<Session>;
+  signUp: SignUp;
   signInWithGoogle(): Promise<void>;
   signOut(): Promise<void>;
   requestPasswordReset(email: string, redirectTo?: string): Promise<void>;
@@ -45,6 +52,7 @@ export interface AuthService {
 
 export interface AuthActions {
   signIn(email: string, password: string): Promise<void>;
+  signUp: SignUp;
   signInWithGoogle(): Promise<void>;
   signOut(): Promise<void>;
   requestPasswordReset(email: string, redirectTo?: string): Promise<void>;

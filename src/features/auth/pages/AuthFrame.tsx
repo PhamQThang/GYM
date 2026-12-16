@@ -5,34 +5,76 @@ import { Link } from 'react-router-dom';
 export function AuthFrame({
   title,
   description,
+  aside,
   children
 }: {
   title: string;
   description?: string;
+  aside?: ReactNode;
   children: ReactNode;
 }) {
+  const split = Boolean(aside);
   return (
-    <main className="min-h-dvh bg-[var(--color-app-bg)] text-[var(--color-text-main)] flex items-center justify-center px-4 py-10">
-      <section
-        className="w-full max-w-md rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel-bg)] p-6 sm:p-8 shadow-2xl"
-        aria-labelledby="auth-title"
+    <main
+      className={`flex min-h-dvh items-center justify-center bg-[var(--color-app-bg)] text-[var(--color-text-main)] ${split ? 'p-3 sm:p-6 lg:p-8' : 'px-4 py-10'}`}
+    >
+      <div
+        className={
+          split
+            ? 'grid w-full max-w-6xl overflow-hidden rounded-[1.75rem] border border-[var(--color-border)] bg-[var(--color-panel-bg)] shadow-2xl lg:grid-cols-[1.08fr_1fr]'
+            : 'w-full max-w-md'
+        }
       >
-        <div className="mb-8 flex items-center gap-3 text-[var(--color-primary)]">
-          <Dumbbell aria-hidden="true" className="size-7" />
-          <span className="text-sm font-bold tracking-[0.2em]">
-            PULSE / KINETIC
-          </span>
-        </div>
-        <h1 id="auth-title" className="text-2xl font-bold">
-          {title}
-        </h1>
-        {description && (
-          <p className="mt-3 mb-6 text-sm leading-6 text-[var(--color-text-muted)]">
-            {description}
-          </p>
-        )}
-        <div className="mt-6 space-y-5">{children}</div>
-      </section>
+        {aside}
+        <section
+          className={
+            split
+              ? 'mx-auto flex w-full min-w-0 max-w-[31rem] flex-col justify-center px-5 py-6 sm:px-9 lg:px-10 lg:py-8'
+              : 'w-full rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel-bg)] p-6 shadow-2xl sm:p-8'
+          }
+          aria-labelledby="auth-title"
+        >
+          <div
+            className={`flex items-center gap-3 text-[var(--color-primary)] ${split ? 'mb-5 lg:mb-7' : 'mb-8'}`}
+          >
+            <span
+              className={
+                split
+                  ? 'grid size-9 place-items-center rounded-lg bg-[var(--color-primary)] text-black'
+                  : ''
+              }
+            >
+              <Dumbbell
+                aria-hidden="true"
+                className={split ? 'size-5' : 'size-7'}
+              />
+            </span>
+            <span className="text-sm font-bold tracking-[0.2em]">
+              PULSE / KINETIC
+            </span>
+          </div>
+          <h1
+            id="auth-title"
+            className={
+              split
+                ? 'text-3xl font-extrabold tracking-tight sm:text-4xl'
+                : 'text-2xl font-bold'
+            }
+          >
+            {title}
+          </h1>
+          {description && (
+            <p
+              className={`text-sm leading-6 text-[var(--color-text-muted)] ${split ? 'mt-2' : 'mt-3 mb-6'}`}
+            >
+              {description}
+            </p>
+          )}
+          <div className={`${split ? 'mt-5' : 'mt-6'} space-y-5`}>
+            {children}
+          </div>
+        </section>
+      </div>
     </main>
   );
 }
