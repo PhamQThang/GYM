@@ -374,6 +374,91 @@ test.describe('lịch sử buổi dở theo giờ thiết bị', () => {
   });
 });
 
+test('đưa bài đã xong xuống cuối và giữ dữ liệu đang nhập khi mở lại', async ({
+  page,
+  context
+}) => {
+  const initial = workoutFixture();
+  const firstExercise = initial.data.exercises[0]!;
+  const firstSlot = initial.data.workoutExercises[0]!;
+  const shoulderPress = {
+    ...firstExercise,
+    id: 'test-press',
+    name: 'Đẩy vai với tạ đơn'
+  };
+  const tricepsPushdown = {
+    ...firstExercise,
+    id: 'test-pushdown',
+    name: 'Kéo cáp tay sau'
+  };
+  initial.data.exercises.push(shoulderPress, tricepsPushdown);
+  const nextSlot = {
+    ...firstSlot,
+    id: 'test-press-slot',
+    exercise_id: shoulderPress.id,
+    order_index: 1
+  };
+  initial.data.workoutExercises.push(nextSlot, {
+    ...firstSlot,
+    id: 'test-pushdown-slot',
+    exercise_id: tricepsPushdown.id,
+    order_index: 2
+  });
+  const api = await mockTracker(context, { initial });
+  const planOrder = [
+    firstExercise.name,
+    shoulderPress.name,
+    tricepsPushdown.name
+  ];
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/workout');
+  await page.getByRole('button', { name: /Push/ }).click();
+
+  const headings = page.getByRole('heading', { level: 3 });
+  const complete = page.getByRole('button', {
+    name: 'Hoàn thành hiệp 1',
+    exact: true
+  });
+  const weights = page.getByRole('spinbutton', {
+    name: 'Khối lượng (kg) cho hiệp 1'
+  });
+  const reps = page.getByRole('spinbutton', {
+    name: 'Số lần (reps) cho hiệp 1'
+  });
+  await expect(headings).toHaveText(planOrder);
+  await complete.first().click();
+  await expect(headings).toHaveText([
+    shoulderPress.name,
+    tricepsPushdown.name,
+    firstExercise.name
+  ]);
+
+  await weights.first().fill('32.5');
+  await reps.first().fill('7');
+  await weights.first().fill('');
+  await expect(weights.first()).toHaveAttribute('aria-invalid', 'true');
+  await page
+    .getByRole('button', { name: 'Bỏ hoàn thành hiệp 1', exact: true })
+    .click();
+  await expect(headings).toHaveText(planOrder);
+  await expect(weights.nth(1)).toHaveValue('');
+  await expect(weights.nth(1)).toHaveAttribute('aria-invalid', 'true');
+  await expect(reps.nth(1)).toHaveValue('7');
+
+  await weights.nth(1).fill('37.5');
+  await expect
+    .poll(() =>
+      api
+        .current()
+        ?.data.activeSets.find((set) => set.workout_exercise_id === nextSlot.id)
+    )
+    .toMatchObject({ weight: 37.5, reps: 7, status: 'PLANNED' });
+  await page.reload();
+  await expect(headings).toHaveText(planOrder);
+  await expect(weights.nth(1)).toHaveValue('37.5');
+  await expect(reps.nth(1)).toHaveValue('7');
+});
+
 test('nút tăng tạ giữ số thập phân và lịch sử đúng mức', async ({
   page,
   context
