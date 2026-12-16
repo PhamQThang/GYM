@@ -1,12 +1,5 @@
-import { useState } from 'react';
-import {
-  ChevronRight,
-  Dumbbell,
-  Timer,
-  TrendingUp,
-  BarChart3,
-  Trophy
-} from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ChevronRight, Dumbbell } from 'lucide-react';
 import type { WorkoutHistoryData } from '../../tracker/model/types';
 import {
   durationMinutes,
@@ -15,7 +8,16 @@ import {
 } from '../../tracker/model/analytics';
 import { Card } from '../../../shared/ui/Card';
 import WorkoutDetail from '../../workout/ui/WorkoutDetail';
-import type { WorkoutHistoryEntry } from '../model/workout-history';
+import {
+  getWorkoutDateKey,
+  getWorkoutExerciseGroups,
+  type WorkoutHistoryEntry
+} from '../model/workout-history';
+import {
+  getWorkoutCalendarMonth,
+  shiftWorkoutMonth
+} from '../model/workout-calendar';
+import WorkoutCalendar from './WorkoutCalendar';
 
 interface WorkoutHistoryProps extends Omit<
   WorkoutHistoryData,
@@ -31,76 +33,81 @@ export default function WorkoutHistory({
   workoutExercises,
   exercises
 }: WorkoutHistoryProps) {
+  const todayDateKey = getWorkoutDateKey(new Date());
+  const [selectedDateKey, setSelectedDateKey] = useState(todayDateKey);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     null
   );
+  const restoreFocusTo = useRef<string | null>(null);
+  const selectedEntry = entries.find(
+    ({ session }) => session.id === selectedSessionId
+  );
 
-  const completedCount = entries.filter(
-    ({ session }) => session.status === 'COMPLETED'
-  ).length;
-
-  if (selectedSessionId) {
-    const entry = entries.find(
-      ({ session }) => session.id === selectedSessionId
+  if (selectedEntry) {
+    return (
+      <WorkoutDetail
+        entry={selectedEntry}
+        setHistory={setHistory}
+        workoutDays={workoutDays}
+        workoutExercises={workoutExercises}
+        exercises={exercises}
+        onBack={() => {
+          restoreFocusTo.current = selectedEntry.session.id;
+          setSelectedSessionId(null);
+        }}
+      />
     );
-    if (entry) {
-      return (
-        <WorkoutDetail
-          entry={entry}
-          setHistory={setHistory}
-          workoutDays={workoutDays}
-          workoutExercises={workoutExercises}
-          exercises={exercises}
-          onBack={() => setSelectedSessionId(null)}
-        />
-      );
-    }
   }
 
+  const monthKey = selectedDateKey.slice(0, 7);
+  const month = getWorkoutCalendarMonth(monthKey, entries);
+  const dayEntries =
+    month.days.find(({ dateKey }) => dateKey === selectedDateKey)?.entries ??
+    [];
+
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-500">
-      <header className="intro-surface rounded-3xl border border-[var(--color-border)] px-5 py-6 sm:px-8">
-        <h1 className="mb-1 text-3xl font-bold tracking-tight">
-          Lịch sử tập luyện
-        </h1>
-        <p className="text-sm text-[var(--color-text-muted)]">
-          {completedCount} buổi tập đã hoàn thành
-        </p>
+    <div className="space-y-5 pb-12 animate-in fade-in duration-500">
+      <header className="intro-surface rounded-3xl border border-border px-5 py-5 sm:px-8">
+        <h1 className="text-3xl font-bold tracking-tight">Lịch sử tập luyện</h1>
       </header>
 
-      {/* Empty state */}
-      {entries.length === 0 && (
-        <Card className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-16 h-16 rounded-full bg-[var(--color-card-bg)] border border-[var(--color-border)] flex items-center justify-center mb-6">
-            <Dumbbell className="w-7 h-7 text-[var(--color-text-muted)]" />
-          </div>
-          <h3 className="text-xl font-bold mb-2">Chưa Có Lịch Sử</h3>
-          <p className="text-sm text-[var(--color-text-muted)] max-w-xs">
-            Ghi một hiệp hoàn thành để buổi tập xuất hiện tại đây.
-          </p>
-        </Card>
-      )}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <WorkoutCalendar
+          month={month}
+          monthKey={monthKey}
+          selectedDateKey={selectedDateKey}
+          todayDateKey={todayDateKey}
+          onChangeMonth={(months) =>
+            setSelectedDateKey(shiftWorkoutMonth(monthKey, months) + '-01')
+          }
+          onSelectDate={setSelectedDateKey}
+        />
 
-      {/* Session list */}
-      {entries.length > 0 && (
-        <div className="space-y-4">
-          {entries.map(({ session, completedSets, dateKey, totalVolume }) => {
+        <section
+          className="min-w-0 space-y-3"
+          aria-labelledby="workout-history-day"
+        >
+          <h2 id="workout-history-day" className="text-lg font-bold">
+            <time dateTime={selectedDateKey}>
+              {formatVietnamDate(selectedDateKey)}
+            </time>
+          </h2>
+          {dayEntries.length === 0 && (
+            <Card className="py-8 text-center text-sm text-text-muted">
+              Không có buổi tập nào trong ngày này.
+            </Card>
+          )}
+
+          {dayEntries.map((entry) => {
+            const { session, completedSets, totalVolume } = entry;
             const day = workoutDays.find(
-              (d) => d.id === session.workout_day_id
+              ({ id }) => id === session.workout_day_id
             );
-            const exerciseIds = new Set(
-              completedSets
-                .map((s) => {
-                  const we = workoutExercises.find(
-                    (we) => we.id === s.workout_exercise_id
-                  );
-                  return we?.exercise_id;
-                })
-                .filter(Boolean)
-            );
-            const minutes = durationMinutes(
-              session.start_time,
-              session.end_time
+            const name = session.workout_day_name ?? day?.name ?? 'Buổi tập';
+            const exerciseGroups = getWorkoutExerciseGroups(
+              entry,
+              workoutExercises,
+              exercises
             );
             const prCount = derivePRsInSession(
               completedSets,
@@ -109,104 +116,89 @@ export default function WorkoutHistory({
             ).size;
 
             return (
-              <button
+              <article
                 key={session.id}
-                onClick={() => setSelectedSessionId(session.id)}
-                className="w-full text-left bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-2xl overflow-hidden hover:border-[var(--color-primary)]/40 hover:bg-[var(--color-card-bg)] transition-all group"
+                className="min-w-0 space-y-3 rounded-2xl border border-border bg-panel-bg p-3 sm:p-4"
               >
-                {/* Session top bar */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 border-b border-[var(--color-border)]">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-[var(--color-primary)]/10 border border-[var(--color-primary)]/20 flex items-center justify-center shrink-0">
-                      <Dumbbell className="w-5 h-5 text-[var(--color-primary)]" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-base leading-tight">
-                        {session.workout_day_name ?? day?.name ?? 'Buổi Tập'}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Dumbbell
+                      className="hidden size-5 shrink-0 text-primary sm:block"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="break-words font-bold leading-tight">
+                        {name}
                       </h3>
-                      <time
-                        dateTime={dateKey}
-                        className="mt-0.5 block text-xs uppercase tracking-widest text-[var(--color-text-muted)]"
-                      >
-                        {formatVietnamDate(dateKey)}
-                      </time>
                       {session.status !== 'COMPLETED' && (
-                        <span className="mt-2 inline-block rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold">
+                        <span className="mt-1 inline-block rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold">
                           Chưa hoàn thành
                         </span>
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[var(--color-text-muted)] group-hover:text-[var(--color-primary)] transition-colors">
-                    <span className="text-xs font-semibold">Xem Chi Tiết</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </div>
+                  <button
+                    ref={(button) => {
+                      if (button && restoreFocusTo.current === session.id) {
+                        restoreFocusTo.current = null;
+                        button.focus();
+                      }
+                    }}
+                    type="button"
+                    aria-label={`Xem chi tiết ${name}`}
+                    onClick={() => setSelectedSessionId(session.id)}
+                    className="inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-lg px-1 text-xs font-semibold text-primary hover:bg-card-hover sm:px-2"
+                  >
+                    Xem chi tiết
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </button>
                 </div>
 
-                {/* Session stats */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 p-5 gap-6">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)] uppercase tracking-widest font-semibold">
-                      <TrendingUp className="w-3 h-3" /> Khối Lượng
-                    </div>
-                    <div className="text-lg font-bold">
-                      {totalVolume.toLocaleString()}{' '}
-                      <span className="text-xs text-[var(--color-text-muted)] font-normal">
-                        kg
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)] uppercase tracking-widest font-semibold">
-                      <Timer className="w-3 h-3" /> Thời Gian
-                    </div>
-                    <div className="text-lg font-bold">
-                      {session.end_time ? (
-                        <>
-                          {minutes}{' '}
-                          <span className="text-xs text-[var(--color-text-muted)] font-normal">
-                            phút
-                          </span>
-                        </>
-                      ) : (
-                        '—'
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)] uppercase tracking-widest font-semibold">
-                      <BarChart3 className="w-3 h-3" /> Bài Tập
-                    </div>
-                    <div className="text-lg font-bold">
-                      {exerciseIds.size}{' '}
-                      <span className="text-xs text-[var(--color-text-muted)] font-normal">
-                        bài
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)] uppercase tracking-widest font-semibold">
-                      <Trophy className="w-3 h-3 text-[var(--color-primary)]" />{' '}
-                      Kỷ Lục
-                    </div>
-                    <div className="text-lg font-bold">
-                      {prCount > 0 ? (
-                        <span className="text-[var(--color-primary)]">
-                          +{prCount} PR
-                        </span>
-                      ) : (
-                        <span className="text-[var(--color-text-muted)]">
-                          —
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </button>
+                {exerciseGroups.length > 0 ? (
+                  <ul className="divide-y divide-border border-y border-border text-sm">
+                    {exerciseGroups.map(({ slotId, exerciseName, sets }) => (
+                      <li key={slotId} className="py-2">
+                        <p className="break-words font-medium">
+                          {exerciseName}
+                        </p>
+                        <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-muted">
+                          {sets.map((set) => (
+                            <li key={set.id}>
+                              {set.weight.toLocaleString('vi-VN')} kg ×{' '}
+                              {set.reps}
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-text-muted">
+                    Chưa có hiệp nào được ghi.
+                  </p>
+                )}
+
+                <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-muted">
+                  <span>
+                    Khối lượng {totalVolume.toLocaleString('vi-VN')} kg
+                  </span>
+                  {session.end_time && (
+                    <span>
+                      {durationMinutes(session.start_time, session.end_time)}{' '}
+                      phút
+                    </span>
+                  )}
+                  {prCount > 0 && (
+                    <span className="font-semibold text-primary">
+                      +{prCount} PR
+                    </span>
+                  )}
+                </p>
+              </article>
             );
           })}
-        </div>
-      )}
+        </section>
+      </div>
     </div>
   );
 }
