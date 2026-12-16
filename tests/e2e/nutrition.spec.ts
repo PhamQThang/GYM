@@ -209,8 +209,11 @@ test('giữ bản nháp meal prep khi mất mạng và khi hai tab ghi khác nha
     .toMatchObject({
       schema_version: 3,
       catalog: 'compact',
-      data: { nutritionPlan: { setup: expect.any(Object) } }
+      data: { nutritionPlan: { setup: { meals: expect.any(Array) } } }
     });
+  await expect(
+    page.getByText('Đã lưu thay đổi.', { exact: true })
+  ).toBeVisible();
 
   const other = await context.newPage();
   await openNutrition(other);
