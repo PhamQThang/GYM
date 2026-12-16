@@ -159,6 +159,40 @@ describe('compact tracker backups', () => {
     ).toEqual(partial);
   });
 
+  it('restores new seed exercises only for days present in the saved plan', () => {
+    const firstDay = SEED_WORKOUT_DAYS[0]!;
+    const data = {
+      ...blankTracker(),
+      programs: [SEED_PROGRAM],
+      workoutDays: [...SEED_WORKOUT_DAYS.slice(1), firstDay],
+      workoutExercises: [...SEED_WORKOUT_EXERCISES]
+    };
+    const compact = compactBackupPayload(createBackupPayload(data));
+    const newDay = { ...firstDay, id: 'new-seed-day' };
+    const newSlot = { ...SEED_WORKOUT_EXERCISES[0]!, id: 'new-seed-slot' };
+    const slotForMissingDay = {
+      ...newSlot,
+      id: 'slot-for-new-day',
+      workout_day_id: newDay.id
+    };
+    SEED_WORKOUT_DAYS.push(newDay);
+    SEED_WORKOUT_EXERCISES.push(newSlot, slotForMissingDay);
+    try {
+      expect(readPersonalTrackerBackup(compact, owner)).toEqual({
+        ...data,
+        workoutExercises: [...data.workoutExercises, newSlot]
+      });
+      const invalid = {
+        ...compact,
+        data: { ...compact.data, workoutExercises: [slotForMissingDay] }
+      };
+      expect(parse(invalid).success).toBe(false);
+    } finally {
+      SEED_WORKOUT_EXERCISES.splice(-2);
+      SEED_WORKOUT_DAYS.pop();
+    }
+  });
+
   it('still reads full v1 and v2 backups', () => {
     const data = blankTracker();
     const backup = createBackupPayload(data);

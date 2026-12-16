@@ -468,7 +468,8 @@ function restoreCompactCatalog(
   rows: JsonObject[],
   seeds: CatalogRow[],
   storedOrder: unknown,
-  path: string
+  path: string,
+  eligibleSeedIds?: ReadonlySet<string>
 ) {
   const byId = new Map<string, JsonObject>();
   rows.forEach((row, index) => {
@@ -481,7 +482,10 @@ function restoreCompactCatalog(
   const orderPath = `catalogOrder.${path}`;
   const order =
     storedOrder === undefined
-      ? [...seedById.keys()]
+      ? [...seedById.keys()].filter(
+          (rowId) =>
+            !eligibleSeedIds || eligibleSeedIds.has(rowId) || byId.has(rowId)
+        )
       : (list(storedOrder, id, orderPath) as string[]);
   if (new Set(order).size !== order.length) fail(`${orderPath}: ID trùng`);
   const restored = order.map((rowId) => {
@@ -490,6 +494,35 @@ function restoreCompactCatalog(
     return row ?? fail(orderPath);
   });
   return [...restored, ...byId.values()];
+}
+
+// New implicit workout seeds can only be restored alongside their references.
+function eligibleWorkoutSeedIds(key: string, data: JsonObject) {
+  const ids = (catalog: SeedCatalogKey) =>
+    new Set((data[catalog] as JsonObject[]).map((row) => row.id));
+
+  if (key === 'workoutDays') {
+    const programs = ids('programs');
+    return new Set(
+      SEED_WORKOUT_DAYS.filter((day) => programs.has(day.program_id)).map(
+        (day) => day.id
+      )
+    );
+  }
+
+  if (key === 'workoutExercises') {
+    const days = ids('workoutDays');
+    const exercises = ids('exercises');
+    return new Set(
+      SEED_WORKOUT_EXERCISES.filter(
+        (slot) =>
+          days.has(slot.workout_day_id) &&
+          exercises.has(slot.exercise_id) &&
+          (!slot.fallback_exercise_id ||
+            exercises.has(slot.fallback_exercise_id))
+      ).map((slot) => slot.id)
+    );
+  }
 }
 
 function collection(value: unknown, rule: Rule, path: string): JsonObject[] {
@@ -594,8 +627,17 @@ export function validateImportPayload(jsonText: string): ImportResult {
             is_modified: row.is_modified === undefined ? true : row.is_modified
           };
         });
+        const storedOrder = catalogOrder?.[key];
         entries = isCompact
-          ? restoreCompactCatalog(rows, catalog, catalogOrder?.[key], key)
+          ? restoreCompactCatalog(
+              rows,
+              catalog,
+              storedOrder,
+              key,
+              storedOrder === undefined
+                ? eligibleWorkoutSeedIds(key, data)
+                : undefined
+            )
           : rows;
       }
       data[key] = collection(entries, rule, key);
