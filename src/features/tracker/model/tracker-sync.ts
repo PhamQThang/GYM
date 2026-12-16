@@ -34,7 +34,8 @@ export function connectTracker(
   queryClient: QueryClient,
   owner: string,
   name: string,
-  report: (state: TrackerSyncState) => void
+  report: (state: TrackerSyncState) => void,
+  onOutcome?: (outcome: 'saved' | 'reloaded') => void
 ) {
   const request = new AbortController();
   const { signal } = request;
@@ -142,9 +143,11 @@ export function connectTracker(
       if (signal.aborted) return;
       conflicted = error instanceof PersonalTrackerConflict;
       setStatus(conflicted ? 'conflict' : 'failed');
+      return;
     } finally {
       busy = false;
     }
+    if (!pending) onOutcome?.('saved');
   }
 
   function loadEditor(
@@ -247,6 +250,7 @@ export function connectTracker(
       revision = result.data.revision;
       rememberPending();
       loadEditor(result.data);
+      onOutcome?.('reloaded');
     },
     stop() {
       request.abort();

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Dumbbell, LoaderCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { ThemePicker } from '../../../shared/ui/ThemePicker';
+import { ThemeToggle } from '../../../shared/ui/ThemeToggle';
 
 export function AuthFrame({
   title,
@@ -44,7 +44,7 @@ export function AuthFrame({
               </span>
               <span className="text-sm font-bold">PULSE / KINETIC</span>
             </div>
-            <ThemePicker />
+            <ThemeToggle />
           </div>
           <h1
             id="auth-title"

@@ -46,13 +46,17 @@ function render(page: ReactNode, overrides: Partial<AuthState> = {}) {
 describe('personal tracker authentication pages', () => {
   it('shows sign-in options once the account check is complete', () => {
     const markup = render(<LoginPage />);
-    expect(markup).toContain('Tracker cá nhân');
+    expect(markup).toContain('<h1');
+    expect(markup).toContain('Đăng nhập');
     expect(markup).toContain('Tiếp tục với Google');
+    expect(markup).not.toContain('<details');
+    expect(markup).not.toContain('Chuyển sang giao diện');
     expect(markup).toContain('autoComplete="current-password"');
     expect(markup).toContain('href="/forgot-password"');
     expect(markup).toContain('href="/signup"');
     const loading = render(<LoginPage />, { status: 'loading' });
-    expect(loading).toContain('Đang kiểm tra tài khoản');
+    expect(loading).toContain('Đang mở tracker…');
+    expect(loading).not.toContain('<h1');
     expect(loading).not.toContain('<form');
   });
 
@@ -87,6 +91,13 @@ describe('personal tracker authentication pages', () => {
     expect(
       render(<LoginPage />, { error: 'Invalid login credentials' })
     ).toContain('Email hoặc mật khẩu không đúng.');
+  });
+
+  it('shows the compact loading screen while the callback is being verified', () => {
+    const loading = render(<AuthCallbackPage />, { status: 'loading' });
+    expect(loading).toContain('Đang mở tracker…');
+    expect(loading).not.toContain('Xác minh tài khoản');
+    expect(loading).not.toContain('Chuyển sang giao diện');
   });
 });
 

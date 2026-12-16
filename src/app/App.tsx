@@ -2,6 +2,8 @@ import { lazy, Suspense, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { ErrorBoundary } from '../shared/ui/ErrorBoundary';
+import { ToastViewport } from '../shared/ui/ToastViewport';
+import { TrackerLoadingScreen } from '../shared/ui/TrackerLoadingScreen';
 
 const TrackerRoutes = lazy(() => import('./TrackerRoutes'));
 const configured = Boolean(
@@ -16,7 +18,7 @@ export default function App() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
-          <Suspense fallback={<p role="status">Đang tải…</p>}>
+          <Suspense fallback={<TrackerLoadingScreen />}>
             {configured ? (
               <TrackerRoutes />
             ) : (
@@ -31,6 +33,7 @@ export default function App() {
             )}
           </Suspense>
         </BrowserRouter>
+        <ToastViewport />
       </QueryClientProvider>
     </ErrorBoundary>
   );

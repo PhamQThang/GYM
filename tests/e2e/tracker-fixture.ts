@@ -7,11 +7,15 @@ const origin = 'http://127.0.0.1:3187';
 
 type StoredTrackerBackup =
   PersonalTrackerBackup | ReturnType<typeof compactBackupPayload>;
-type FixtureOptions = { foods?: object[]; initial?: StoredTrackerBackup };
+type FixtureOptions = {
+  foods?: object[];
+  initial?: StoredTrackerBackup;
+  signedIn?: boolean;
+};
 
 export async function mockTracker(
   context: BrowserContext,
-  { foods = [], initial }: FixtureOptions = {}
+  { foods = [], initial, signedIn = true }: FixtureOptions = {}
 ) {
   let saved: { revision: number; payload: StoredTrackerBackup } | null = initial
     ? { revision: 1, payload: initial }
@@ -32,23 +36,24 @@ export async function mockTracker(
     ),
     'fixture'
   ].join('.');
-  await context.addInitScript(
-    ({ user, token, expiresAt }) => {
-      if (!localStorage.getItem('sb-nutrition-e2e-auth-token')) {
-        localStorage.setItem(
-          'sb-nutrition-e2e-auth-token',
-          JSON.stringify({
-            access_token: token,
-            refresh_token: 'mock-refresh',
-            expires_at: expiresAt,
-            token_type: 'bearer',
-            user
-          })
-        );
-      }
-    },
-    { user: authUser, token: fixtureToken, expiresAt: expires }
-  );
+  if (signedIn)
+    await context.addInitScript(
+      ({ user, token, expiresAt }) => {
+        if (!localStorage.getItem('sb-nutrition-e2e-auth-token')) {
+          localStorage.setItem(
+            'sb-nutrition-e2e-auth-token',
+            JSON.stringify({
+              access_token: token,
+              refresh_token: 'mock-refresh',
+              expires_at: expiresAt,
+              token_type: 'bearer',
+              user
+            })
+          );
+        }
+      },
+      { user: authUser, token: fixtureToken, expiresAt: expires }
+    );
   await context.route('https://nutrition-e2e.supabase.co/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -64,6 +69,8 @@ export async function mockTracker(
     if (request.method() === 'OPTIONS')
       return route.fulfill({ status: 204, headers });
     if (url.pathname === '/auth/v1/user') return response(authUser);
+    if (url.pathname === '/auth/v1/logout')
+      return route.fulfill({ status: 204, headers });
     if (url.pathname === '/rest/v1/profiles')
       return response([{ id: owner, full_name: 'Người thử', role: 'pt' }]);
     if (url.pathname === '/rest/v1/clients') return response([]);

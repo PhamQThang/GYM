@@ -191,8 +191,8 @@ test('cập nhật lịch sử từ Supabase khi đang sửa tạ', async ({
   await page.getByRole('button', { name: /Push/ }).click();
   await expect.poll(() => api.current()?.data.activeSets.length).toBe(1);
   await expect(
-    page.getByRole('status').filter({ hasText: 'Đã đồng bộ Supabase' })
-  ).toBeVisible();
+    page.getByRole('status').filter({ hasText: 'Chờ đồng bộ…' })
+  ).toBeHidden();
 
   const weight = page.getByRole('spinbutton', {
     name: 'Khối lượng (kg) cho hiệp 1'

@@ -476,7 +476,7 @@ test('giữ chỉ báo focus khi dùng bàn phím với điều hướng trên �
   await expect(page).toHaveURL('/workout');
 });
 
-test('đổi giao diện sáng và tối qua các trang và sau khi tải lại', async ({
+test('đổi giao diện sáng và tối bằng một lần bấm và giữ lựa chọn sau khi tải lại', async ({
   context,
   page
 }) => {
@@ -485,24 +485,150 @@ test('đổi giao diện sáng và tối qua các trang và sau khi tải lại'
   await mockTracker(context, { initial: overviewFixture('weekly') });
   await page.goto('/');
 
-  const appearance = page.getByRole('combobox', { name: 'Giao diện' });
+  const toLight = page.getByRole('button', {
+    name: 'Chuyển sang giao diện sáng'
+  });
+  const toDark = page.getByRole('button', {
+    name: 'Chuyển sang giao diện tối'
+  });
   const body = page.locator('body');
-  await expect(appearance).toHaveValue('dark');
-  await expect(body).toHaveCSS('background-color', 'rgb(34, 33, 31)');
-
-  await appearance.selectOption({ label: 'Sáng' });
+  await expect(toDark).toBeVisible();
   await expect(body).toHaveCSS('background-color', 'rgb(244, 241, 235)');
+
+  await toDark.click();
+  await expect(toLight).toBeVisible();
+  await expect(body).toHaveCSS('background-color', 'rgb(34, 33, 31)');
+  await expect(
+    page.getByText('Đã đổi sang giao diện tối.', { exact: true })
+  ).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Điều hướng phụ' })
     .getByRole('link', { name: 'Dinh Dưỡng' })
     .click();
   await expect(page).toHaveURL('/nutrition');
   await page.reload();
-  await expect(appearance).toHaveValue('light');
-  await expect(body).toHaveCSS('background-color', 'rgb(244, 241, 235)');
-
-  await appearance.selectOption({ label: 'Tối' });
-  await page.reload();
-  await expect(appearance).toHaveValue('dark');
+  await expect(toLight).toBeVisible();
   await expect(body).toHaveCSS('background-color', 'rgb(34, 33, 31)');
+
+  await toLight.press('Space');
+  await expect(body).toHaveCSS('background-color', 'rgb(244, 241, 235)');
+  await page.reload();
+  await expect(toDark).toBeVisible();
+  await expect(body).toHaveCSS('background-color', 'rgb(244, 241, 235)');
+});
+
+test('đăng xuất từ cuối trang cài đặt thay vì từ đầu trang', async ({
+  context,
+  page
+}) => {
+  await mockTracker(context, { initial: overviewFixture('weekly') });
+  await page.goto('/');
+
+  const navigation = page.getByRole('navigation', { name: 'Điều hướng phụ' });
+  const signOut = page.getByRole('button', { name: 'Đăng xuất', exact: true });
+  await expect(navigation).toBeVisible();
+  await expect(signOut).toHaveCount(0);
+  await expect(
+    page.getByText('Đã đồng bộ Supabase', { exact: true })
+  ).toHaveCount(0);
+
+  await navigation.getByRole('link', { name: 'Cài Đặt' }).click();
+  const account = page.getByRole('region', { name: 'Tài khoản' });
+  await expect(
+    account.getByRole('button', { name: 'Đăng xuất' })
+  ).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button').last()).toHaveText(
+    'Đăng xuất'
+  );
+
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/auth/v1/logout' &&
+        response.request().method() === 'POST'
+    ),
+    signOut.click()
+  ]);
+  await expect(page).toHaveURL('/login');
+  await expect(
+    page.getByRole('button', { name: 'Tiếp tục với Google' })
+  ).toBeVisible();
+  await expect(page.getByText('Đã đăng xuất.', { exact: true })).toBeVisible();
+});
+
+test('hiện toast sau khi máy chủ xác nhận lần ghi cân nặng', async ({
+  context,
+  page
+}) => {
+  const api = await mockTracker(context, {
+    initial: overviewFixture('weekly')
+  });
+  let allowSave!: () => void;
+  const saveGate = new Promise<void>((resolve) => {
+    allowSave = resolve;
+  });
+  await page.route('**/rest/v1/personal_tracker_states*', async (route) => {
+    if (route.request().method() === 'PATCH') await saveGate;
+    await route.fallback();
+  });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/');
+
+  const saved = page.getByText('Đã lưu thay đổi.', { exact: true });
+  const logWeight = page.getByRole('button', { name: 'Ghi Nhận Cân Nặng' });
+  await expect(logWeight).toBeVisible();
+  await expect(saved).toHaveCount(0);
+  await logWeight.click();
+  await page.getByRole('spinbutton', { name: 'Cân nặng theo kg' }).fill('76.4');
+  try {
+    await Promise.all([
+      page.waitForRequest(
+        (request) =>
+          request.method() === 'PATCH' &&
+          new URL(request.url()).pathname === '/rest/v1/personal_tracker_states'
+      ),
+      page.getByRole('button', { name: 'Lưu', exact: true }).click()
+    ]);
+    await expect(saved).toHaveCount(0);
+  } finally {
+    allowSave();
+  }
+
+  await expect(saved).toBeVisible();
+  expect(api.current()?.data.weightLogs.at(-1)?.weight).toBe(76.4);
+});
+
+test('xác nhận tạo tệp sao lưu trong Cài đặt', async ({ context, page }) => {
+  await mockTracker(context, { initial: overviewFixture('weekly') });
+  await page.goto('/settings');
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /Sao Lưu/ }).click()
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^PULSE_backup_.*\.json$/);
+  await expect(
+    page.getByText('Đã tạo tệp sao lưu.', { exact: true })
+  ).toBeVisible();
+});
+
+test('xác nhận tạo tệp CSV cân nặng trong Tiến độ', async ({
+  context,
+  page
+}) => {
+  const initial = overviewFixture('weekly');
+  initial.data.weightLogs = [
+    { id: 'weight-demo', user_id: owner, date: '2026-12-08', weight: 76.4 }
+  ];
+  await mockTracker(context, { initial });
+  await page.goto('/progress');
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Xuất File CSV' }).click()
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^PULSE_Weight_.*\.csv$/);
+  await expect(
+    page.getByText('Đã tạo tệp lịch sử cân nặng.', { exact: true })
+  ).toBeVisible();
 });

@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ThemeToggle } from '@/src/shared/ui/ThemeToggle';
 import { getInitialTheme, setThemePreference } from '@/src/shared/lib/theme';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -23,15 +26,12 @@ describe('theme preference', () => {
   );
 
   it.each([
-    [null, true, 'dark'],
-    ['unsupported', false, 'light']
-  ] as const)(
-    'uses the system appearance when saved preference is %s',
-    (saved, dark, expected) => {
-      mockBrowserTheme(saved, dark);
-      expect(getInitialTheme()).toBe(expected);
-    }
-  );
+    [null, true],
+    ['unsupported', false]
+  ] as const)('uses light when saved preference is %s', (saved, dark) => {
+    mockBrowserTheme(saved, dark);
+    expect(getInitialTheme()).toBe('light');
+  });
 
   it('applies the selection even when browser storage is unavailable', () => {
     const dataset = { theme: 'light' };
@@ -45,4 +45,14 @@ describe('theme preference', () => {
     setThemePreference('dark');
     expect(dataset.theme).toBe('dark');
   });
+});
+
+it.each([
+  ['dark', 'sáng'],
+  ['light', 'tối']
+])('shows the action to switch from %s to %s', (theme, target) => {
+  vi.stubGlobal('document', { documentElement: { dataset: { theme } } });
+  const markup = renderToStaticMarkup(createElement(ThemeToggle));
+
+  expect(markup).toContain(`aria-label="Chuyển sang giao diện ${target}"`);
 });

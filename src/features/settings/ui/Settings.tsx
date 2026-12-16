@@ -2,7 +2,6 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useTrackerStore } from '../../tracker/model/tracker-store';
 import {
   assignTrackerOwner,
-  exportData,
   readLegacyTrackerBackup,
   validateImportPayload,
   type ImportResult
@@ -11,12 +10,13 @@ import {
   Save,
   Download,
   Upload,
-  AlertTriangle,
-  CheckCircle,
   UserCircle,
   Target,
-  Database
+  Database,
+  LogOut
 } from 'lucide-react';
+import { showToast } from '../../../shared/lib/toast';
+import { downloadTrackerBackup } from '../../tracker/ui/download-tracker-backup';
 import { type GoalType } from '../../tracker/model/types';
 import {
   Card,
@@ -33,7 +33,7 @@ function readBrowserSnapshot() {
   }
 }
 
-export default function Settings() {
+export default function Settings({ onSignOut }: { onSignOut?: () => void }) {
   const user = useTrackerStore((s) => s.user);
   const updateUser = useTrackerStore((s) => s.updateUser);
   const importState = useTrackerStore((s) => s.importState);
@@ -66,20 +66,17 @@ export default function Settings() {
   );
   const [localFat, setLocalFat] = useState<string | number>(user.target_fat);
 
-  const [message, setMessage] = useState<{
-    type: 'success' | 'error';
-    text: string;
-  } | null>(null);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
   const handleSaveProfile = () => {
     const h = localHeight === '' ? undefined : Number(localHeight);
     const tw = Number(localTargetWeight);
-    if (!localName.trim()) return showMsg('error', 'Tên không được để trống.');
+    if (!localName.trim())
+      return showToast('Tên không được để trống.', 'error');
     if (h !== undefined && (!Number.isFinite(h) || h <= 0))
-      return showMsg('error', 'Chiều cao phải là số dương.');
+      return showToast('Chiều cao phải là số dương.', 'error');
     if (localTargetWeight !== '' && (!Number.isFinite(tw) || tw <= 0))
-      return showMsg('error', 'Cân nặng mục tiêu phải là số dương.');
+      return showToast('Cân nặng mục tiêu phải là số dương.', 'error');
 
     updateUser({
       name: localName.trim(),
@@ -87,7 +84,6 @@ export default function Settings() {
       target_weight: tw,
       goal_type: localGoal || undefined
     });
-    showMsg('success', 'Đã lưu cấu hình tài khoản.');
   };
 
   const handleSaveNutrition = () => {
@@ -97,7 +93,10 @@ export default function Settings() {
     const f = Number(localFat);
 
     if ([cal, p, c, f].some((v) => isNaN(v) || v < 0)) {
-      return showMsg('error', 'Chỉ được nhập số không âm vào bảng dinh dưỡng.');
+      return showToast(
+        'Chỉ được nhập số không âm vào bảng dinh dưỡng.',
+        'error'
+      );
     }
 
     updateUser({
@@ -106,17 +105,11 @@ export default function Settings() {
       target_carbs: c,
       target_fat: f
     });
-    showMsg('success', 'Đã lưu cấu hình dinh dưỡng.');
-  };
-
-  const showMsg = (type: 'success' | 'error', text: string) => {
-    setMessage({ type, text });
-    setTimeout(() => setMessage(null), 4000);
   };
 
   const restore = (result: ImportResult) => {
     setImportWarnings([]);
-    if (!result.success) return showMsg('error', result.error);
+    if (!result.success) return showToast(result.error, 'error');
     if (useTrackerStore.getState().user.id !== user.id) return;
     if (
       !window.confirm(
@@ -137,7 +130,7 @@ export default function Settings() {
     setLocalPro(profile.target_protein);
     setLocalCarbs(profile.target_carbs);
     setLocalFat(profile.target_fat);
-    showMsg('success', 'Đã nhập bản sao. Xem trạng thái đồng bộ ở đầu trang.');
+    showToast('Đã nhập bản sao. Đang chờ đồng bộ…', 'info');
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -149,7 +142,7 @@ export default function Settings() {
     const reader = new FileReader();
     pendingReader.current = reader;
     reader.onload = () => restore(validateImportPayload(String(reader.result)));
-    reader.onerror = () => showMsg('error', 'Không đọc được tệp sao lưu.');
+    reader.onerror = () => showToast('Không đọc được tệp sao lưu.', 'error');
     reader.readAsText(file);
   };
 
@@ -171,19 +164,6 @@ export default function Settings() {
           Cá nhân hoá trải nghiệm và sao lưu dữ liệu tracker đã đồng bộ.
         </p>
       </header>
-
-      {message && (
-        <div
-          className={`p-4 rounded-xl border flex items-center gap-3 ${message.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-red-500/10 border-red-500/30 text-red-400'}`}
-        >
-          {message.type === 'success' ? (
-            <CheckCircle className="w-5 h-5" />
-          ) : (
-            <AlertTriangle className="w-5 h-5" />
-          )}
-          <span className="font-semibold text-sm">{message.text}</span>
-        </div>
-      )}
 
       {/* Profile Section */}
       <Card>
@@ -349,7 +329,7 @@ export default function Settings() {
 
           <div className="flex flex-col gap-4 max-w-sm">
             <button
-              onClick={exportData}
+              onClick={downloadTrackerBackup}
               className="group flex items-center justify-between rounded-xl border border-[var(--color-border)] bg-[var(--color-app-bg)] p-4 text-left text-sm font-bold transition-colors hover:border-[var(--color-primary)]/30 hover:bg-[var(--color-primary)]/10 hover:text-[var(--color-primary)]"
             >
               <div className="flex flex-col">
@@ -401,6 +381,27 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
+
+      {onSignOut && (
+        <section aria-labelledby="settings-account-heading">
+          <Card className="flex flex-wrap items-center justify-between gap-3">
+            <h2
+              id="settings-account-heading"
+              className="text-lg font-semibold text-text-main"
+            >
+              Tài khoản
+            </h2>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-red-400 transition-colors hover:border-red-400/30 hover:bg-red-400/10"
+            >
+              <LogOut aria-hidden="true" className="size-4" />
+              Đăng xuất
+            </button>
+          </Card>
+        </section>
+      )}
     </div>
   );
 }

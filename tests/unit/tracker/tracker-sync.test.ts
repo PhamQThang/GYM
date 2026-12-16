@@ -91,7 +91,8 @@ it('loads the owner’s query and preserves edits made while a save is in flight
   save
     .mockReturnValueOnce(running)
     .mockResolvedValueOnce(snapshot(3, 'Second edit'));
-  sync = connectTracker(queryClient, owner, '', statuses);
+  const onOutcome = vi.fn();
+  sync = connectTracker(queryClient, owner, '', statuses, onOutcome);
   await vi.waitFor(() =>
     expect(statuses).toHaveBeenLastCalledWith({
       status: 'saved',
@@ -104,6 +105,7 @@ it('loads the owner’s query and preserves edits made while a save is in flight
     queryClient.getQueryData(trackerQuery('owner-b', '').queryKey)
   ).toBeUndefined();
   expect(save).not.toHaveBeenCalled();
+  expect(onOutcome).not.toHaveBeenCalled();
 
   store().updateUser({ name: 'First edit' });
   const firstSave = sync.retry();
@@ -113,6 +115,7 @@ it('loads the owner’s query and preserves edits made while a save is in flight
   await firstSave;
 
   expect(store().user.name).toBe('Second edit');
+  expect(onOutcome).not.toHaveBeenCalled();
   expect(latestDraft(owner)).toMatchObject({
     revision: 2,
     backup: { data: { user: { name: 'Second edit' } } }
@@ -123,6 +126,7 @@ it('loads the owner’s query and preserves edits made while a save is in flight
   });
 
   await sync.retry();
+  expect(onOutcome).toHaveBeenCalledExactlyOnceWith('saved');
   expect(
     save.mock.calls.map(([write]) => [
       write.revision,
@@ -146,7 +150,8 @@ it('keeps a conflicting draft until the newest Supabase snapshot loads successfu
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce(snapshot(2, 'New value'));
   save.mockRejectedValueOnce(new PersonalTrackerConflict());
-  sync = connectTracker(queryClient, owner, '', statuses);
+  const onOutcome = vi.fn();
+  sync = connectTracker(queryClient, owner, '', statuses, onOutcome);
   await vi.waitFor(() =>
     expect(statuses).toHaveBeenLastCalledWith({
       status: 'saved',
@@ -163,6 +168,7 @@ it('keeps a conflicting draft until the newest Supabase snapshot loads successfu
   await sync.reload();
   expect(store().user.name).toBe('Local draft');
   expect(latestDraft(owner)).toMatchObject({ revision: 1 });
+  expect(onOutcome).not.toHaveBeenCalled();
 
   await sync.reload();
   expect(store().user.name).toBe('New value');
@@ -172,6 +178,7 @@ it('keeps a conflicting draft until the newest Supabase snapshot loads successfu
     draftStored: false
   });
   expect(save).toHaveBeenCalledTimes(1);
+  expect(onOutcome).toHaveBeenCalledExactlyOnceWith('reloaded');
 });
 
 it('restores a failed save after closing the editor and confirms it after Supabase accepts the draft', async () => {

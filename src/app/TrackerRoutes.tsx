@@ -9,24 +9,16 @@ import {
   ResetPasswordPage,
   SignUpPage
 } from '../features/auth/pages';
-import {
-  AuthFrame,
-  AuthLoading,
-  AuthNotice
-} from '../features/auth/pages/AuthFrame';
+import { AuthFrame, AuthNotice } from '../features/auth/pages/AuthFrame';
 import TrackerWorkspace from '../features/tracker/ui/TrackerWorkspace';
+import { TrackerLoadingScreen } from '../shared/ui/TrackerLoadingScreen';
 
 function PersonalAccount() {
   const { state, signOut } = useAuth();
   if (state.status === 'signedOut') return <Navigate replace to="/login" />;
   if (state.status === 'recovery')
     return <Navigate replace to="/reset-password" />;
-  if (state.status === 'loading')
-    return (
-      <AuthFrame title="Tracker cá nhân">
-        <AuthLoading />
-      </AuthFrame>
-    );
+  if (state.status === 'loading') return <TrackerLoadingScreen />;
   const user = state.session?.user;
   if (
     !user?.email_confirmed_at ||
@@ -59,13 +51,7 @@ function PersonalAccount() {
 export default function TrackerRoutes() {
   return (
     <AuthProvider>
-      <Suspense
-        fallback={
-          <AuthFrame title="Tracker cá nhân">
-            <AuthLoading />
-          </AuthFrame>
-        }
-      >
+      <Suspense fallback={<TrackerLoadingScreen />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignUpPage />} />

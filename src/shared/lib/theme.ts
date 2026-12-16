@@ -9,9 +9,7 @@ export function getInitialTheme(): Theme {
   } catch {
     // Storage may be disabled in this browser.
   }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches
-    ? 'dark'
-    : 'light';
+  return 'light';
 }
 
 export function applyTheme(theme: Theme) {

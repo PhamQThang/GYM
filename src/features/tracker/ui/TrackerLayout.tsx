@@ -17,10 +17,12 @@ const TrackerProgress = lazy(() => import('../../progress/ui/TrackerProgress'));
 
 export default function TrackerLayout({
   connection,
-  syncStatus
+  syncStatus,
+  onSignOut
 }: {
   connection: ReactNode;
   syncStatus: TrackerSyncStatus;
+  onSignOut?: () => void;
 }) {
   const [today, setToday] = useState(() => toLocalDateKey(new Date()));
   useEffect(() => {
@@ -74,7 +76,10 @@ export default function TrackerLayout({
           />
           <Route path={ROUTES.progress} element={<TrackerProgress />} />
           <Route path={ROUTES.history} element={<TrackerHistory />} />
-          <Route path={ROUTES.settings} element={<Settings />} />
+          <Route
+            path={ROUTES.settings}
+            element={<Settings onSignOut={onSignOut} />}
+          />
           <Route path="*" element={<Navigate to={ROUTES.overview} replace />} />
         </Routes>
       </Suspense>
