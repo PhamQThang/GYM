@@ -35,7 +35,7 @@ export default function TrackerWorkout({
   if (pathname === ROUTES.workoutProgram) subTab = 'program';
   else if (pathname === ROUTES.workoutLibrary) subTab = 'library';
 
-  const showSummary = searchParams.get('summary') === '1';
+  const summaryId = searchParams.get('summary');
 
   const workoutDays = useTrackerStore((s) => s.workoutDays);
   const programs = useTrackerStore((s) => s.programs);
@@ -55,35 +55,21 @@ export default function TrackerWorkout({
   const addCustomExercise = useTrackerStore((s) => s.addCustomExercise);
   const hideExercise = useTrackerStore((s) => s.hideExercise);
 
-  const [showConfirmEnd, setShowConfirmEnd] = useState(false);
+  const [confirmSessionId, setConfirmSessionId] = useState<string>();
 
-  const handleFinishRequest = () => {
-    const plannedCount = activeSets.filter(
-      (s) => s.status === 'PLANNED'
-    ).length;
-    if (plannedCount > 0) {
-      setShowConfirmEnd(true);
-    } else {
-      doEndWorkout();
-    }
-  };
-
-  const doEndWorkout = () => {
-    endWorkout();
-    setShowConfirmEnd(false);
-    setSearchParams({ summary: '1' });
-  };
-
-  if (activeSession?.status === 'REVIEWING' && !showSummary) {
-    return <Navigate replace to={ROUTES.workout + '?summary=1'} />;
-  }
-  if (showSummary) {
-    return (
-      <WorkoutSummary
-        syncStatus={syncStatus}
-        onClose={() => setSearchParams({}, { replace: true })}
-      />
+  if (summaryId !== null) {
+    const recordedSession = workoutHistory.find(
+      (session) => session.id === summaryId && session.status === 'COMPLETED'
     );
+    // The old summary=1 URL did not identify a recorded session.
+    return recordedSession ? (
+      <WorkoutSummary session={recordedSession} syncStatus={syncStatus} />
+    ) : (
+      <Navigate replace to={ROUTES.workout} />
+    );
+  }
+  if (activeSession?.status === 'REVIEWING' && pathname !== ROUTES.workout) {
+    return <Navigate replace to={ROUTES.workout} />;
   }
 
   if (!activeSession) {
@@ -134,6 +120,24 @@ export default function TrackerWorkout({
     );
   }
 
+  const isReviewing = activeSession.status === 'REVIEWING';
+  const remainingSets = activeSets.filter((s) => s.status === 'PLANNED').length;
+  const hasCompletedSets = activeSets.some((s) => s.status === 'COMPLETED');
+
+  const doEndWorkout = () => {
+    const sessionId = endWorkout();
+    setConfirmSessionId(undefined);
+    if (sessionId) setSearchParams({ summary: sessionId });
+  };
+
+  const handleFinishRequest = () => {
+    if (remainingSets > 0 || !hasCompletedSets) {
+      setConfirmSessionId(activeSession.id);
+    } else {
+      doEndWorkout();
+    }
+  };
+
   // Find the active day config
   const activeDay = workoutDays.find(
     (d) => d.id === activeSession.workout_day_id
@@ -147,30 +151,58 @@ export default function TrackerWorkout({
 
   return (
     <WorkoutPage>
-      <ActiveWorkoutHeader
-        workoutDay={activeDay}
-        workoutName={activeSession.workout_day_name}
-        programPhase={
-          programs.find((program) => program.id === activeDay?.program_id)
-            ?.phase
-        }
-        onFinish={handleFinishRequest}
-      />
+      {isReviewing ? (
+        <section className="intro-surface rounded-2xl border border-[var(--color-border)] p-5 sm:p-8">
+          <h2 className="text-xl font-bold">
+            {activeSession.workout_day_name ?? activeDay?.name ?? 'Buổi tập'}
+          </h2>
+          <p className="mt-2 text-text-muted">Buổi tập đang chờ kết thúc.</p>
+          <button
+            type="button"
+            onClick={handleFinishRequest}
+            className="mt-4 min-h-11 rounded-xl bg-primary px-5 py-2 font-semibold text-on-primary"
+          >
+            Kết thúc tập
+          </button>
+        </section>
+      ) : (
+        <ActiveWorkoutHeader
+          workoutDay={activeDay}
+          workoutName={activeSession.workout_day_name}
+          programPhase={
+            programs.find((program) => program.id === activeDay?.program_id)
+              ?.phase
+          }
+          onFinish={handleFinishRequest}
+        />
+      )}
 
-      {showConfirmEnd && (
+      {confirmSessionId === activeSession.id && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-2xl w-full max-w-sm p-6 shadow-2xl">
-            <h3 className="text-xl font-bold mb-4">Kết Thúc Buổi Tập?</h3>
-            <p className="text-[var(--color-text-muted)] mb-6">
-              Còn {activeSets.filter((s) => s.status === 'PLANNED').length} hiệp
-              chưa hoàn thành. Kết thúc buổi tập?
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="finish-workout-title"
+            aria-describedby="finish-workout-description"
+            className="bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-2xl w-full max-w-sm p-6 shadow-2xl"
+          >
+            <h3 id="finish-workout-title" className="text-xl font-bold mb-4">
+              Kết thúc buổi tập?
+            </h3>
+            <p
+              id="finish-workout-description"
+              className="text-[var(--color-text-muted)] mb-6"
+            >
+              {hasCompletedSets
+                ? `Còn ${remainingSets} hiệp chưa hoàn thành. Kết thúc sẽ ghi các hiệp đã hoàn thành vào lịch sử.`
+                : 'Chưa có hiệp nào hoàn thành. Kết thúc sẽ đóng bản nháp.'}
             </p>
             <div className="flex gap-3">
               <button
-                onClick={() => setShowConfirmEnd(false)}
+                onClick={() => setConfirmSessionId(undefined)}
                 className="flex-1 py-3 bg-app-bg text-text-main rounded-xl font-semibold border border-[var(--color-border)] transition-colors hover:bg-card-hover"
               >
-                Tiếp tục tập
+                {isReviewing ? 'Quay lại' : 'Tiếp tục tập'}
               </button>
               <button
                 onClick={doEndWorkout}
@@ -183,23 +215,25 @@ export default function TrackerWorkout({
         </div>
       )}
 
-      <div className="mx-auto max-w-4xl space-y-4 sm:space-y-8">
-        {sessionExercises.map((we, index) => {
-          const ex = exercises.find(
-            (e) => e.id === getSessionExerciseId(activeSession, we)
-          );
-          if (!ex) return null;
-          return (
-            <div key={we.id} className="relative">
-              <div className="absolute -left-6 top-6 bottom-0 w-px bg-[var(--color-border)] hidden lg:block"></div>
-              <div className="absolute -left-8 top-6 w-5 h-5 rounded-full bg-[var(--color-panel-bg)] border-2 border-[var(--color-border)] z-10 hidden lg:flex items-center justify-center text-[8px] font-bold text-[var(--color-text-muted)]">
-                {index + 1}
+      {!isReviewing && (
+        <div className="mx-auto max-w-4xl space-y-4 sm:space-y-8">
+          {sessionExercises.map((we, index) => {
+            const ex = exercises.find(
+              (e) => e.id === getSessionExerciseId(activeSession, we)
+            );
+            if (!ex) return null;
+            return (
+              <div key={we.id} className="relative">
+                <div className="absolute -left-6 top-6 bottom-0 w-px bg-[var(--color-border)] hidden lg:block"></div>
+                <div className="absolute -left-8 top-6 w-5 h-5 rounded-full bg-[var(--color-panel-bg)] border-2 border-[var(--color-border)] z-10 hidden lg:flex items-center justify-center text-[8px] font-bold text-[var(--color-text-muted)]">
+                  {index + 1}
+                </div>
+                <ExerciseCard key={ex.id} workoutExercise={we} exercise={ex} />
               </div>
-              <ExerciseCard key={ex.id} workoutExercise={we} exercise={ex} />
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </WorkoutPage>
   );
 }

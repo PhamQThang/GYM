@@ -127,37 +127,149 @@ function workoutFixture(): PersonalTrackerBackup {
   };
 }
 
-test('trở lại bước xem và lưu khi mở lại một buổi đã kết thúc', async ({
+test('kết thúc buổi tập, tải lại tổng kết và xem đúng một bản ghi', async ({
+  page,
+  context
+}) => {
+  const initial = workoutFixture();
+  initial.data.workoutExercises[0]!.planned_sets = 2;
+  const api = await mockTracker(context, { initial });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/workout');
+  await page.getByRole('button', { name: /Push/ }).click();
+  await expect.poll(() => api.current()?.data.activeSession?.id).toBeTruthy();
+  const sessionId = api.current()!.data.activeSession!.id;
+  await page
+    .getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true })
+    .click();
+  api.blockWritesFrom(page);
+  await page.getByRole('button', { name: 'Kết Thúc Tập' }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Kết thúc buổi tập?' });
+  await expect(confirmation).toContainText('Còn 1 hiệp chưa hoàn thành');
+  await confirmation
+    .getByRole('button', { name: 'Kết thúc', exact: true })
+    .click();
+  await expect(page).toHaveURL('/workout?summary=' + sessionId);
+  await expect(
+    page.getByRole('heading', { name: 'Tổng kết buổi tập' })
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lưu buổi tập' })).toHaveCount(
+    0
+  );
+  await expect(page.getByText('Buổi tập đã đồng bộ lên Supabase.')).toHaveCount(
+    0
+  );
+  await expect(page.getByText('1/2 hiệp theo kế hoạch')).toBeVisible();
+
+  const retry = page.getByRole('button', { name: 'Thử lại' });
+  await expect(retry).toBeVisible();
+  api.blockWritesFrom(null);
+  await retry.click();
+  await expect(
+    page.getByText('Buổi tập đã đồng bộ lên Supabase.')
+  ).toBeVisible();
+  expect(api.current()?.data.activeSession).toBeNull();
+  expect(
+    api.current()?.data.workoutHistory.filter((s) => s.id === sessionId)
+  ).toHaveLength(1);
+  expect(
+    api.current()?.data.setHistory.filter((s) => s.session_id === sessionId)
+  ).toMatchObject([{ weight: 50, reps: 8, status: 'COMPLETED' }]);
+
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: 'Tổng kết buổi tập' })
+  ).toBeVisible();
+  await expect(page.getByText('1/2 hiệp theo kế hoạch')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lưu buổi tập' })).toHaveCount(
+    0
+  );
+  await page.getByRole('button', { name: 'Xem Lịch Sử' }).click();
+  await expect(page).toHaveURL('/history');
+  await expect(page.getByText('7 buổi tập đã hoàn thành')).toBeVisible();
+  await page
+    .getByRole('button', { name: /Xem Chi Tiết/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Đẩy ngực trên với máy Smith' })
+  ).toBeVisible();
+});
+
+test('mở URL cũ và kết thúc bản nháp đang xem lại', async ({
+  page,
+  context
+}) => {
+  const initial = workoutFixture();
+  const endTime = '2026-12-08T17:10:00.000Z';
+  initial.data.activeSession = {
+    id: 'legacy-review',
+    user_id: owner,
+    workout_day_id: dayId,
+    start_time: '2026-12-08T16:55:00.000Z',
+    end_time: endTime,
+    status: 'REVIEWING',
+    total_volume: 400
+  };
+  initial.data.activeSets = [
+    {
+      id: 'legacy-set',
+      session_id: 'legacy-review',
+      workout_exercise_id: slotId,
+      set_number: 1,
+      weight: 50,
+      reps: 8,
+      status: 'COMPLETED'
+    }
+  ];
+  const api = await mockTracker(context, { initial });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/workout?summary=1');
+
+  await expect(
+    page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' })
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Kết Thúc Tập' }).click();
+  await expect(page).toHaveURL('/workout?summary=legacy-review');
+  await expect
+    .poll(() => api.current()?.data.workoutHistory.at(-1))
+    .toMatchObject({
+      id: 'legacy-review',
+      end_time: endTime,
+      status: 'COMPLETED'
+    });
+});
+
+test('chỉ đóng buổi tập rỗng khi xác nhận và bỏ qua URL tổng kết không có dữ liệu', async ({
   page,
   context
 }) => {
   const api = await mockTracker(context, { initial: workoutFixture() });
   await page.clock.setFixedTime(fixedTime);
-  await page.goto('/workout');
+  await page.goto('/workout?summary=khong-ton-tai');
+  await expect(page).toHaveURL('/workout');
   await page.getByRole('button', { name: /Push/ }).click();
-  await page
-    .getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Kết Thúc Tập' }).click();
   await expect
     .poll(() => api.current()?.data.activeSession?.status)
-    .toBe('REVIEWING');
-
-  await page.goto('/');
-  await page
-    .getByRole('button', { name: /Tiếp tục buổi tập|Xem lại buổi tập/ })
-    .first()
+    .toBe('IN_PROGRESS');
+  await page.goto('/workout?summary=1');
+  await expect(page).toHaveURL('/workout');
+  const finish = page.getByRole('button', { name: 'Kết Thúc Tập' });
+  await finish.click();
+  const confirmation = page.getByRole('dialog', { name: 'Kết thúc buổi tập?' });
+  await expect(confirmation).toContainText('Chưa có hiệp nào hoàn thành');
+  await confirmation.getByRole('button', { name: 'Tiếp tục tập' }).click();
+  await expect(finish).toBeVisible();
+  await finish.click();
+  await confirmation
+    .getByRole('button', { name: 'Kết thúc', exact: true })
     .click();
-  const save = page.getByRole('button', { name: 'Lưu buổi tập' });
-  await expect(save).toBeVisible();
-  await expect(
-    page.getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' })
-  ).toBeHidden();
-  await save.click();
-  await expect(page.getByRole('button', { name: 'Xem Lịch Sử' })).toBeVisible();
-  await expect
-    .poll(() => api.current()?.data.setHistory.at(-1))
-    .toMatchObject({ weight: 50, reps: 8 });
+  await expect(page.getByRole('button', { name: /Push/ })).toBeVisible();
+  await expect.poll(() => api.current()?.data.activeSession).toBeNull();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Push/ })).toBeVisible();
+  expect(api.current()?.data.workoutHistory).toHaveLength(6);
+  expect(api.current()?.data.setHistory).toHaveLength(6);
 });
 
 test('nút tăng tạ giữ số thập phân và lịch sử đúng mức', async ({
@@ -509,7 +621,9 @@ for (const width of [390, 320, 1280]) {
 
     await page.getByRole('button', { name: 'Kết Thúc Tập' }).click();
     await page.getByRole('button', { name: 'Kết thúc', exact: true }).click();
-    await page.getByRole('button', { name: 'Lưu buổi tập' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Tổng kết buổi tập' })
+    ).toBeVisible();
     await expect
       .poll(() => api.current()?.data.setHistory.at(-1))
       .toMatchObject({

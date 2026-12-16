@@ -28,13 +28,11 @@ it('keeps 4 of 6 planned sets (67%) after saving, changing the plan and reopenin
   store().removeSet(store().activeSets.at(-1)!.id);
   store().duplicateSet(store().activeSets[0]!.id);
   store().completeSet(store().activeSets.at(-1)!.id);
-  store().endWorkout();
-
   const expected = { planned: 6, completed: 4, percent: 67 };
   expect(
     getWorkoutAdherence(store().activeSession!, store().activeSets)
   ).toEqual(expected);
-  store().saveWorkout();
+  store().endWorkout();
   store().updateWorkoutExercise(daySlots[0]!.id, { planned_sets: 2 });
   expect(store().setHistory).toHaveLength(5);
   expect(

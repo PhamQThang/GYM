@@ -418,7 +418,7 @@ describe('backup validation', () => {
   it('removes action/prototype/unknown fields at every parsed object boundary', () => {
     const payload = fixture();
     payload.data.resetApp = 'malicious';
-    payload.data.saveWorkout = {};
+    payload.data.endWorkout = {};
     payload.data.extra = 1;
     Object.defineProperty(payload.data, '__proto__', {
       value: { polluted: true },
@@ -431,9 +431,9 @@ describe('backup validation', () => {
     expect(result.data).not.toHaveProperty('resetApp');
     expect(Object.hasOwn(result.data, '__proto__')).toBe(false);
     expect(result.data.exercises[0]).not.toHaveProperty('extra');
-    const originalAction = useTrackerStore.getState().saveWorkout;
+    const originalAction = useTrackerStore.getState().endWorkout;
     useTrackerStore.getState().importState(result.data);
-    expect(useTrackerStore.getState().saveWorkout).toBe(originalAction);
+    expect(useTrackerStore.getState().endWorkout).toBe(originalAction);
   });
 
   it('normalizes legacy missing flags conservatively with missing foods and custom IDs', () => {

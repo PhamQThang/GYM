@@ -122,7 +122,9 @@ async function finishWorkout(page: Page) {
     .getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true })
     .click();
   await page.getByRole('button', { name: 'Kết Thúc Tập' }).click();
-  await page.getByRole('button', { name: 'Lưu buổi tập' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Tổng kết buổi tập' })
+  ).toBeVisible();
 }
 
 test('xem trước, dời, hủy và tập bù một buổi theo thứ', async ({

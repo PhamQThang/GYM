@@ -78,10 +78,7 @@ describe('personal workout plans', () => {
       get().completeSet(set.id);
     }
   };
-  const save = () => {
-    get().endWorkout();
-    get().saveWorkout();
-  };
+  const save = () => get().endWorkout();
   const nextDays = (now = new Date()) => {
     const state = get();
     return getSuggestedWorkoutDays(
@@ -796,10 +793,7 @@ describe('personal workout progression', () => {
         getState().completeSet(set.id);
       });
   };
-  const saveWorkout = () => {
-    getState().endWorkout();
-    getState().saveWorkout();
-  };
+  const saveWorkout = () => getState().endWorkout();
   const suggestion = () =>
     getProgressionSuggestion(planFor(exerciseId), getState());
 
@@ -925,6 +919,8 @@ describe('personal workout progression', () => {
     saveWorkout();
     openWorkout();
     logSets(reps, weights);
+    getState().addSet('we-push-2');
+    getState().completeSet(getState().activeSets.at(-1)!.id);
     saveWorkout();
     openWorkout();
     expect(suggestion()).toBeNull();
@@ -1213,12 +1209,12 @@ describe('persistence and migration regressions', () => {
   });
 
   it('ignores imported action names and inherited data properties', () => {
-    const save = useTrackerStore.getState().saveWorkout;
+    const end = useTrackerStore.getState().endWorkout;
     const candidate = JSON.parse(
-      '{"saveWorkout":"injected","waterLogs":{"2026-11-25":500}}'
+      '{"endWorkout":"injected","waterLogs":{"2026-11-25":500}}'
     );
     useTrackerStore.getState().importState(candidate);
-    expect(useTrackerStore.getState().saveWorkout).toBe(save);
+    expect(useTrackerStore.getState().endWorkout).toBe(end);
     expect(useTrackerStore.getState().waterLogs).toEqual({ '2026-11-25': 500 });
     useTrackerStore.getState().importState(Object.create({ waterLogs: {} }));
     expect(useTrackerStore.getState().waterLogs).toEqual({ '2026-11-25': 500 });
@@ -1233,7 +1229,6 @@ describe('persistence and migration regressions', () => {
     useTrackerStore.getState().updateSet(set.id, 40, 10);
     useTrackerStore.getState().completeSet(set.id);
     useTrackerStore.getState().endWorkout();
-    useTrackerStore.getState().saveWorkout();
     const history = structuredClone(useTrackerStore.getState().workoutHistory);
     useTrackerStore.getState().startWorkout('day-pull');
     useTrackerStore.getState().addSet('we-pull-1');
@@ -1337,16 +1332,16 @@ describe('persistence and migration regressions', () => {
       };
       data.exercises = [customExercise];
       data.foods = [customFood];
-      const save = useTrackerStore.getState().saveWorkout;
+      const end = useTrackerStore.getState().endWorkout;
       importLegacyState(
-        { ...data, saveWorkout: 'malicious action override' },
+        { ...data, endWorkout: 'malicious action override' },
         version
       );
       expect(useTrackerStore.getState().exercises).toContainEqual(
         customExercise
       );
       expect(useTrackerStore.getState().foods).toContainEqual(customFood);
-      expect(useTrackerStore.getState().saveWorkout).toBe(save);
+      expect(useTrackerStore.getState().endWorkout).toBe(end);
     }
   );
 
@@ -1489,11 +1484,76 @@ describe('workout input consistency', () => {
     expect(useTrackerStore.getState().workoutExercises).toHaveLength(count);
   });
 
-  it('cannot start a timer or complete a set while reviewing a workout', () => {
+  it('ends a workout in one update, saving only completed sets once', () => {
+    const get = useTrackerStore.getState;
+    get().startWorkout('day-push');
+    get().addSet('we-push-1');
+    get().addSet('we-push-1');
+    const session = get().activeSession!;
+    const setId = get().activeSets[0]!.id;
+    get().updateSet(setId, 40, 8);
+    get().completeSet(setId);
+    get().startRestTimer(90);
+    const recordUpdate = vi.fn();
+    const unsubscribe = useTrackerStore.subscribe(recordUpdate);
+    try {
+      expect(get().endWorkout()).toBe(session.id);
+      expect(get().endWorkout()).toBeUndefined();
+      expect(recordUpdate).toHaveBeenCalledTimes(1);
+      expect(get()).toMatchObject({
+        workoutHistory: [
+          {
+            id: session.id,
+            start_time: session.start_time,
+            end_time: expect.any(String),
+            status: 'COMPLETED',
+            total_volume: 320
+          }
+        ],
+        setHistory: [
+          { id: setId, session_id: session.id, status: 'COMPLETED' }
+        ],
+        activeSession: null,
+        activeSets: [],
+        restTimerActive: false,
+        restTimerEndsAt: null
+      });
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it.each([false, true])(
+    'closes a draft with no completed sets without adding history (planned set: %s)',
+    (addPlannedSet) => {
+      const get = useTrackerStore.getState;
+      get().startWorkout('day-push');
+      if (addPlannedSet) get().addSet('we-push-1');
+      get().startRestTimer(90);
+      expect(get().endWorkout()).toBeUndefined();
+      expect(get()).toMatchObject({
+        workoutHistory: [],
+        setHistory: [],
+        activeSession: null,
+        activeSets: [],
+        restTimerActive: false,
+        restTimerEndsAt: null
+      });
+    }
+  );
+
+  it('cannot start a timer or complete a set while reviewing a legacy workout', () => {
     useTrackerStore.getState().startWorkout('day-push');
     useTrackerStore.getState().addSet('we-push-1');
     const id = useTrackerStore.getState().activeSets[0]!.id;
-    useTrackerStore.getState().endWorkout();
+    const session = useTrackerStore.getState().activeSession!;
+    useTrackerStore.setState({
+      activeSession: {
+        ...session,
+        status: 'REVIEWING',
+        end_time: session.start_time
+      }
+    });
     useTrackerStore.getState().completeSet(id);
     useTrackerStore.getState().startRestTimer(90);
     expect(useTrackerStore.getState().activeSets[0]?.status).toBe('PLANNED');
@@ -1501,14 +1561,32 @@ describe('workout input consistency', () => {
     expect(useTrackerStore.getState().restTimerEndsAt).toBeNull();
   });
 
-  it('preserves reviewed sets and their saved volume if a stale editor dispatches changes', () => {
+  it('finishes a restored review once and preserves the recorded end time', () => {
     const get = useTrackerStore.getState;
     get().startWorkout('day-push');
+    useTrackerStore.setState({
+      activeSession: {
+        ...get().activeSession!,
+        start_time: '2026-12-08T16:55:00.000Z'
+      }
+    });
     get().addSet('we-push-1');
     const id = get().activeSets[0]!.id;
     get().updateSet(id, 45, 8);
     get().completeSet(id);
-    get().endWorkout();
+    get().stopRestTimer();
+    get().addSet('we-push-1');
+    const session = get().activeSession!;
+    const endTime = '2026-12-08T17:10:00.000Z';
+    useTrackerStore.setState({
+      activeSession: {
+        ...session,
+        status: 'REVIEWING',
+        end_time: endTime,
+        total_volume: 360
+      }
+    });
+    reloadTracker();
     const reviewed = get().activeSets;
 
     get().uncompleteSet(id);
@@ -1517,9 +1595,19 @@ describe('workout input consistency', () => {
     get().removeSet(id);
     get().addSet('we-push-1');
     expect(get().activeSets).toEqual(reviewed);
-    get().saveWorkout();
-    expect(get().workoutHistory.at(-1)?.total_volume).toBe(360);
-    expect(get().setHistory.slice(-1)).toEqual(reviewed);
+    expect(get().endWorkout()).toBe(session.id);
+    expect(get().endWorkout()).toBeUndefined();
+    expect(get().workoutHistory).toMatchObject([
+      {
+        id: session.id,
+        status: 'COMPLETED',
+        start_time: session.start_time,
+        end_time: endTime,
+        total_volume: 360
+      }
+    ]);
+    expect(get().setHistory).toEqual([reviewed[0]]);
+    expect(get().activeSession).toBeNull();
   });
 
   it('rejects invalid timer durations and treats zero rest as no timer', () => {

@@ -75,9 +75,7 @@ export interface WorkoutState {
 
   // Workout Actions
   startWorkout: (workoutDayId: string) => void;
-  endWorkout: () => void;
-  saveWorkout: () => void;
-  discardWorkout: () => void;
+  endWorkout: () => string | undefined;
   loadPlannedSets: (we: WorkoutExercise) => void;
   applyProgressionSuggestion: (workoutExerciseId: string) => void;
   substituteWorkoutExercise: (
@@ -238,10 +236,27 @@ export const createWorkoutSlice: StateCreator<
   },
 
   endWorkout: () => {
-    const { activeSession, activeSets, workoutExercises } = get();
-    if (!activeSession || activeSession.status !== 'IN_PROGRESS') return;
+    const {
+      activeSession,
+      activeSets,
+      workoutHistory,
+      setHistory,
+      workoutExercises
+    } = get();
+    if (!activeSession || activeSession.status === 'COMPLETED') return;
 
+    const clearedWorkout = {
+      activeSession: null,
+      activeSets: [],
+      restTimerActive: false,
+      restTimerEndsAt: null
+    };
     const completedSets = activeSets.filter((s) => s.status === 'COMPLETED');
+    if (completedSets.length === 0) {
+      set(clearedWorkout);
+      return;
+    }
+
     const sessionVolume = completedSets.reduce((acc, curr) => {
       const w = Number(curr.weight);
       const r = Number(curr.reps);
@@ -251,56 +266,23 @@ export const createWorkoutSlice: StateCreator<
       return acc;
     }, 0);
 
-    set({
-      activeSession: {
-        ...activeSession,
-        planned_set_counts:
-          activeSession.planned_set_counts ??
-          getPlannedSetCounts(activeSession.workout_day_id, workoutExercises),
-        end_time: new Date().toISOString(),
-        status: 'REVIEWING',
-        total_volume: Math.round(sessionVolume)
-      },
-      restTimerActive: false,
-      restTimerEndsAt: null
-    });
-  },
-
-  saveWorkout: () => {
-    const {
-      activeSession,
-      activeSets,
-      workoutHistory,
-      setHistory,
-      workoutExercises
-    } = get();
-    if (!activeSession || activeSession.status !== 'REVIEWING') return;
-
-    const completedSets = activeSets.filter((s) => s.status === 'COMPLETED');
-
     const completedSession: WorkoutSession = {
       ...activeSession,
       planned_set_counts:
         activeSession.planned_set_counts ??
         getPlannedSetCounts(activeSession.workout_day_id, workoutExercises),
-      status: 'COMPLETED'
+      end_time: activeSession.end_time ?? new Date().toISOString(),
+      status: 'COMPLETED',
+      total_volume: Math.round(sessionVolume)
     };
 
     set({
+      ...clearedWorkout,
       workoutHistory: [...workoutHistory, completedSession],
-      setHistory: [...setHistory, ...completedSets],
-      activeSession: null,
-      activeSets: []
+      setHistory: [...setHistory, ...completedSets]
     });
+    return completedSession.id;
   },
-
-  discardWorkout: () =>
-    set({
-      activeSession: null,
-      activeSets: [],
-      restTimerActive: false,
-      restTimerEndsAt: null
-    }),
 
   loadPlannedSets: (we) => {
     const { activeSession, activeSets } = get();
