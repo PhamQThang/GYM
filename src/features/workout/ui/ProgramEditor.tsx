@@ -157,9 +157,7 @@ export default function ProgramEditor({
     <div className="space-y-6 animate-in fade-in duration-300 pb-20">
       <div className="flex justify-between items-center bg-[var(--color-panel-bg)] border border-[var(--color-border)] p-6 rounded-2xl">
         <div>
-          <h2 className="text-2xl font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
-            {program.name}
-          </h2>
+          <h2 className="text-2xl font-bold text-text-main">{program.name}</h2>
           <p className="text-sm text-[var(--color-text-muted)] mt-1">
             {program.phase}
           </p>
@@ -274,14 +272,14 @@ export default function ProgramEditor({
                             <button
                               onClick={moveUp}
                               disabled={index === 0}
-                              className="p-1 text-[var(--color-text-muted)] hover:text-white disabled:opacity-30 disabled:hover:text-[var(--color-text-muted)] rounded"
+                              className="p-1 text-[var(--color-text-muted)] hover:text-text-main disabled:opacity-30 disabled:hover:text-[var(--color-text-muted)] rounded"
                             >
                               <ArrowUp className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={moveDown}
                               disabled={index === dayExercises.length - 1}
-                              className="p-1 text-[var(--color-text-muted)] hover:text-white disabled:opacity-30 disabled:hover:text-[var(--color-text-muted)] rounded"
+                              className="p-1 text-[var(--color-text-muted)] hover:text-text-main disabled:opacity-30 disabled:hover:text-[var(--color-text-muted)] rounded"
                             >
                               <ArrowDown className="w-3.5 h-3.5" />
                             </button>
@@ -475,7 +473,7 @@ export default function ProgramEditor({
                                     <button
                                       type="button"
                                       onClick={() => setFallbackId(undefined)}
-                                      className="rounded-lg px-3 py-2 text-sm text-[var(--color-text-muted)] hover:text-white"
+                                      className="rounded-lg px-3 py-2 text-sm text-[var(--color-text-muted)] hover:text-text-main"
                                     >
                                       Bỏ bài thay thế
                                     </button>
@@ -494,14 +492,14 @@ export default function ProgramEditor({
                                 <button
                                   type="button"
                                   onClick={() => setEditingExId(null)}
-                                  className="rounded-lg px-3 py-2 text-sm font-semibold text-[var(--color-text-muted)] hover:text-white"
+                                  className="rounded-lg px-3 py-2 text-sm font-semibold text-[var(--color-text-muted)] hover:text-text-main"
                                 >
                                   Hủy
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => saveEdit(we.id)}
-                                  className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-semibold text-black"
+                                  className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-semibold text-on-primary"
                                 >
                                   <Check
                                     className="h-4 w-4"
@@ -519,7 +517,7 @@ export default function ProgramEditor({
                             <button
                               aria-label="Chỉnh sửa bài tập"
                               onClick={() => beginEdit(we)}
-                              className="w-8 h-8 flex items-center justify-center rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-card-bg)] text-[var(--color-text-muted)] hover:text-white"
+                              className="w-8 h-8 flex items-center justify-center rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-card-bg)] text-[var(--color-text-muted)] hover:text-text-main"
                             >
                               <Settings2 className="w-4 h-4" />
                             </button>

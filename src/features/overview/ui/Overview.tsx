@@ -13,10 +13,7 @@ import {
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle } from '../../../shared/ui/Card';
 import { WeightModal } from '../../progress/ui/WeightModal';
-import {
-  formatTodayVietnamese,
-  getVietnameseGreeting
-} from '../../tracker/model/analytics';
+import { getVietnameseGreeting } from '../../tracker/model/analytics';
 import type {
   Exercise,
   Meal,
@@ -28,7 +25,6 @@ import type {
 const OverviewWeightChart = lazy(() => import('./OverviewWeightChart'));
 
 type OverviewProps = {
-  today: string;
   user: {
     name: string;
     goal_type?: string | null;
@@ -78,7 +74,6 @@ type OverviewProps = {
 };
 
 export default function Overview({
-  today,
   user,
   programPhase,
   weightLogs,
@@ -104,7 +99,6 @@ export default function Overview({
   trackerSummary
 }: OverviewProps) {
   const [showWeightModal, setShowWeightModal] = useState(false);
-  const todayDateLabel = formatTodayVietnamese(today);
   const greeting = getVietnameseGreeting();
   const todayExercises = todayExerciseDefs.map(({ we }) => we);
   const totalPlannedSets = todayExercises.reduce(
@@ -176,24 +170,32 @@ export default function Overview({
         />
       )}
 
-      {/* Hero Section */}
-      <div className="bg-[var(--color-panel-bg)] rounded-2xl p-8 border border-[var(--color-border)] flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <section
+        aria-labelledby="overview-heading"
+        className="intro-surface grid gap-5 rounded-3xl border border-[var(--color-border)] px-5 py-6 sm:px-8 sm:py-8 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end"
+      >
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--color-primary)] mb-2">
-            <span className="w-1.5 h-1.5 bg-[var(--color-primary)] rounded-full"></span>
-            Hệ Thống Trực Tuyến • {todayDateLabel}
-            {programPhase ? ` • ${programPhase}` : ''}
-          </div>
-          <h1 className="text-4xl font-bold mb-4">
+          {programPhase && (
+            <p className="mb-2 text-xs font-semibold text-[var(--color-primary)]">
+              {programPhase}
+            </p>
+          )}
+          <h1
+            id="overview-heading"
+            className="mb-3 text-3xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-5xl"
+          >
             {greeting}
             {user.name && `, ${user.name.split(' ')[0]}`}
           </h1>
           <div className="flex items-center gap-2 text-sm text-[var(--color-text-muted)]">
-            <Target className="w-4 h-4 text-[var(--color-primary)]" />
+            <Target
+              aria-hidden="true"
+              className="size-4 shrink-0 text-[var(--color-primary)]"
+            />
             {currentWeight !== null && targetWeight !== null ? (
               <p>
                 Mục Tiêu {user.goal_type ?? 'Cân Nặng'}:{' '}
-                <span className="font-semibold text-white">
+                <span className="font-semibold text-text-main">
                   {currentWeight.toFixed(1)} kg
                 </span>
                 {' → '}
@@ -213,55 +215,60 @@ export default function Overview({
           </div>
         </div>
 
-        <div className="flex w-full min-w-0 max-w-full flex-wrap items-stretch gap-3 md:w-auto md:justify-end">
-          {onLogWeight && (
-            <button
-              onClick={() => setShowWeightModal(true)}
-              className="flex min-w-0 max-w-full flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-3 font-medium transition-colors hover:bg-[var(--color-card-hover)] sm:flex-none"
-            >
-              <Scale className="size-4 shrink-0 text-blue-400" />
-              Ghi Nhận Cân Nặng
-            </button>
-          )}
-          {onOpenNutrition && (
-            <button
-              onClick={onOpenNutrition}
-              className="flex min-w-0 max-w-full flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-3 font-medium transition-colors hover:bg-[var(--color-card-hover)] sm:flex-none"
-            >
-              <Flame className="size-4 shrink-0 text-orange-400" />
-              {nutritionActionLabel ?? 'Ghi Nhanh Đồ Ăn'}
-            </button>
-          )}
+        <div className="flex min-w-0 flex-wrap items-stretch gap-2 xl:justify-end">
           <button
             onClick={onOpenWorkout}
             disabled={!canOpenWorkout}
-            className={`flex w-full min-w-0 max-w-full items-center justify-center gap-2 rounded-xl px-8 py-3 font-bold transition-colors sm:w-auto ${
+            className={`flex min-h-11 w-full min-w-0 max-w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors sm:w-auto ${
               canOpenWorkout
-                ? 'bg-[var(--color-primary)] text-black hover:bg-[var(--color-primary-dark)]'
+                ? 'bg-[var(--color-primary)] text-on-primary hover:bg-[var(--color-primary-dark)]'
                 : 'bg-[var(--color-card-bg)] text-[var(--color-text-muted)] border border-[var(--color-border)] cursor-not-allowed'
             }`}
           >
             <Play
-              className={`size-4 shrink-0 ${canOpenWorkout ? 'fill-black' : ''}`}
+              className={`size-4 shrink-0 ${canOpenWorkout ? 'fill-current' : ''}`}
             />
             <span className="[overflow-wrap:anywhere]">
               {workoutActionLabel ??
                 (todayDay ? `Bắt Đầu ${todayDay.name}` : workoutStatusLabel)}
             </span>
           </button>
+          {onLogWeight && (
+            <button
+              onClick={() => setShowWeightModal(true)}
+              className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--color-primary)]/25 bg-panel-bg px-3 py-2 text-sm font-medium transition-colors hover:bg-[var(--color-card-hover)] sm:flex-none"
+            >
+              <Scale
+                aria-hidden="true"
+                className="size-4 shrink-0 text-[var(--color-primary)]"
+              />
+              Ghi Nhận Cân Nặng
+            </button>
+          )}
+          {onOpenNutrition && (
+            <button
+              onClick={onOpenNutrition}
+              className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--color-primary)]/25 bg-panel-bg px-3 py-2 text-sm font-medium transition-colors hover:bg-[var(--color-card-hover)] sm:flex-none"
+            >
+              <Flame
+                aria-hidden="true"
+                className="size-4 shrink-0 text-[var(--color-primary)]"
+              />
+              {nutritionActionLabel ?? 'Ghi Nhanh Đồ Ăn'}
+            </button>
+          )}
         </div>
-      </div>
-
-      {trackerSummary}
+      </section>
 
       {/* Grid 1: Key Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {/* Card 1: Weight */}
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>CHỈ SỐ SINH TRẮC</CardTitle>
-              <h4 className="text-xl font-semibold mt-1">Cân Nặng Cơ Thể</h4>
+              <CardTitle className="text-base tracking-normal text-[var(--color-text-main)]">
+                Cân nặng cơ thể
+              </CardTitle>
             </div>
             <div className="w-10 h-10 rounded-xl bg-[var(--color-card-bg)] border border-[var(--color-border)] flex items-center justify-center">
               <Scale className="w-5 h-5 text-blue-400" />
@@ -269,7 +276,7 @@ export default function Overview({
           </CardHeader>
           <div className="mt-4 flex items-end justify-between">
             <div className="flex items-baseline gap-1">
-              <span className="text-4xl font-bold">
+              <span className="text-4xl font-semibold tracking-tight tabular-nums">
                 {currentWeight?.toFixed(1) ?? '—'}
               </span>
               {currentWeight !== null && (
@@ -282,9 +289,9 @@ export default function Overview({
               <div
                 className={`px-2 py-1 rounded-md text-xs font-semibold flex items-center gap-1 ${
                   weeklyDelta > 0
-                    ? 'bg-[rgba(74,222,128,0.1)] text-[var(--color-primary)]'
+                    ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]'
                     : weeklyDelta < 0
-                      ? 'bg-[rgba(248,113,113,0.1)] text-red-400'
+                      ? 'bg-red-400/10 text-red-400'
                       : 'bg-[var(--color-card-bg)] text-[var(--color-text-muted)]'
                 }`}
               >
@@ -352,8 +359,9 @@ export default function Overview({
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>CÂN BẰNG NĂNG LƯỢNG</CardTitle>
-              <h4 className="text-xl font-semibold mt-1">Calo Hàng Ngày</h4>
+              <CardTitle className="text-base tracking-normal text-[var(--color-text-main)]">
+                Calo hàng ngày
+              </CardTitle>
             </div>
             <div className="w-10 h-10 rounded-xl bg-[var(--color-card-bg)] border border-[var(--color-border)] flex items-center justify-center">
               <Flame className="w-5 h-5 text-orange-400" />
@@ -434,7 +442,7 @@ export default function Overview({
                 PRO
               </div>
               <div>
-                <span className="font-semibold text-white">
+                <span className="font-semibold text-text-main">
                   {todayMacros.pro ?? '—'}g
                 </span>{' '}
                 <span className="text-[var(--color-text-muted)]">
@@ -475,10 +483,9 @@ export default function Overview({
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>NGÀY HIỆN TẠI</CardTitle>
-              <h4 className="text-xl font-semibold mt-1">
-                {workoutHeading ?? 'Buổi Tập Hôm Nay'}
-              </h4>
+              <CardTitle className="text-base tracking-normal text-[var(--color-text-main)]">
+                {workoutHeading ?? 'Buổi tập hôm nay'}
+              </CardTitle>
             </div>
             <div
               className={`bg-[var(--color-card-bg)] border border-[var(--color-border)] px-2 py-1 rounded text-xs font-semibold tracking-widest uppercase ${hasExercisesToday ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'}`}
@@ -548,12 +555,12 @@ export default function Overview({
               disabled={!canOpenWorkout}
               className={`w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold transition-colors ${
                 canOpenWorkout
-                  ? 'bg-[var(--color-primary)] text-black hover:bg-[var(--color-primary-dark)]'
+                  ? 'bg-[var(--color-primary)] text-on-primary hover:bg-[var(--color-primary-dark)]'
                   : 'bg-[var(--color-card-bg)] text-[var(--color-text-muted)] border border-[var(--color-border)] cursor-not-allowed'
               }`}
             >
               <Play
-                className={`w-4 h-4 ${canOpenWorkout ? 'fill-black' : ''}`}
+                className={`w-4 h-4 ${canOpenWorkout ? 'fill-current' : ''}`}
               />
               {workoutActionLabel ??
                 (hasExercisesToday
@@ -566,12 +573,14 @@ export default function Overview({
         </Card>
       </div>
 
+      {trackerSummary}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Col: Today's Exercise List */}
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[rgba(74,222,128,0.1)] border border-[var(--color-primary)]/20 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-[var(--color-primary)]/10 border border-[var(--color-primary)]/20 flex items-center justify-center">
                 <Dumbbell className="w-4 h-4 text-[var(--color-primary)]" />
               </div>
               <div>
@@ -703,7 +712,7 @@ export default function Overview({
             <CardHeader className="mb-8">
               <div className="flex items-center gap-2">
                 <Activity className="w-5 h-5 text-[var(--color-primary)]" />
-                <CardTitle className="text-sm text-white">
+                <CardTitle className="text-sm text-text-main">
                   Mục Tiêu
                   <br />
                   Vĩ Mô
@@ -734,13 +743,13 @@ export default function Overview({
                   label: 'TINH BỘT',
                   current: todayMacros.carb,
                   target: user.target_carbs,
-                  color: '#60a5fa'
+                  color: 'var(--color-chart-carb)'
                 },
                 {
                   label: 'CHẤT BÉO',
                   current: todayMacros.fat,
                   target: user.target_fat,
-                  color: '#fb923c'
+                  color: 'var(--color-chart-fat)'
                 }
               ].map((macro) => {
                 const percent =
@@ -826,10 +835,10 @@ export default function Overview({
                     {mealCalories.map(({ meal, loggedCals }, i) => {
                       const mealColors = [
                         'var(--color-primary)',
-                        '#60a5fa',
-                        '#fb923c',
+                        'var(--color-chart-carb)',
+                        'var(--color-chart-fat)',
                         'var(--color-primary)',
-                        '#a78bfa'
+                        'var(--color-chart-other)'
                       ];
                       const isConsumed = meal.status === 'CONSUMED';
                       return (
@@ -854,10 +863,10 @@ export default function Overview({
                     {mealCalories.map(({ meal, loggedCals }, i) => {
                       const mealColors = [
                         'var(--color-primary)',
-                        '#60a5fa',
-                        '#fb923c',
+                        'var(--color-chart-carb)',
+                        'var(--color-chart-fat)',
                         'var(--color-primary)',
-                        '#a78bfa'
+                        'var(--color-chart-other)'
                       ];
                       return (
                         <div key={meal.id} className="flex items-center gap-1">

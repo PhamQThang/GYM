@@ -64,7 +64,7 @@ export default function WorkoutDetail({
       <div>
         <button
           onClick={onBack}
-          className="flex items-center gap-2 text-sm text-[var(--color-text-muted)] hover:text-white transition-colors mb-6"
+          className="flex items-center gap-2 text-sm text-[var(--color-text-muted)] hover:text-text-main transition-colors mb-6"
         >
           <ArrowLeft className="w-4 h-4" /> Quay Lại Lịch Sử
         </button>

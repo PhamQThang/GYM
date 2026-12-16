@@ -78,7 +78,7 @@ export default function ExerciseLibrary({
         {onAdd && (
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-2 bg-[var(--color-primary)] text-black font-semibold px-4 py-2.5 rounded-xl hover:bg-[var(--color-primary-dark)] transition-colors"
+            className="flex items-center gap-2 bg-[var(--color-primary)] text-on-primary font-semibold px-4 py-2.5 rounded-xl hover:bg-[var(--color-primary-dark)] transition-colors"
           >
             <Plus className="w-4 h-4" />
             Tạo Bài Tập Mới
@@ -214,7 +214,7 @@ function AddExerciseModal({
         <div className="flex justify-end gap-3 mt-8">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-lg font-semibold text-[var(--color-text-muted)] hover:text-white transition-colors"
+            className="px-4 py-2 rounded-lg font-semibold text-[var(--color-text-muted)] hover:text-text-main transition-colors"
           >
             Hủy
           </button>
@@ -232,7 +232,7 @@ function AddExerciseModal({
                 is_modified: true
               });
             }}
-            className="bg-[var(--color-primary)] text-black font-semibold px-6 py-2 rounded-lg hover:bg-[var(--color-primary-dark)] transition-colors"
+            className="bg-[var(--color-primary)] text-on-primary font-semibold px-6 py-2 rounded-lg hover:bg-[var(--color-primary-dark)] transition-colors"
           >
             Lưu Bài Tập
           </button>

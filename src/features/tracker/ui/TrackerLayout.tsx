@@ -46,12 +46,7 @@ export default function TrackerLayout({
   return (
     <DashboardLayout
       sidebar={<Sidebar />}
-      header={
-        <>
-          <Header today={today} />
-          {connection}
-        </>
-      }
+      header={<Header today={today} connection={connection} />}
       mobileNav={<BottomNav />}
     >
       <Suspense

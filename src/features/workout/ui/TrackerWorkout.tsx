@@ -168,7 +168,7 @@ export default function TrackerWorkout({
             <div className="flex gap-3">
               <button
                 onClick={() => setShowConfirmEnd(false)}
-                className="flex-1 py-3 bg-[var(--color-app-bg)] text-white rounded-xl font-semibold border border-[var(--color-border)] transition-colors hover:bg-gray-800"
+                className="flex-1 py-3 bg-app-bg text-text-main rounded-xl font-semibold border border-[var(--color-border)] transition-colors hover:bg-card-hover"
               >
                 Tiếp tục tập
               </button>

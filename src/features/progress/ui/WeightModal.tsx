@@ -91,7 +91,7 @@ export function WeightModal({
             <button
               type="submit"
               disabled={busy}
-              className="flex-1 py-3 rounded-xl bg-[var(--color-primary)] text-black font-bold text-sm hover:bg-[var(--color-primary-dark)] transition-colors"
+              className="flex-1 py-3 rounded-xl bg-[var(--color-primary)] text-on-primary font-bold text-sm hover:bg-[var(--color-primary-dark)] transition-colors"
             >
               {busy ? 'Đang lưu…' : 'Lưu'}
             </button>

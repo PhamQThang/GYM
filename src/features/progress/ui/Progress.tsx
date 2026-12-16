@@ -121,22 +121,10 @@ export default function Progress({
           max={cloudWeightRange ? 300 : undefined}
         />
       )}
-      {/* Header Panel */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
+      <header className="intro-surface flex flex-col justify-between gap-4 rounded-3xl border border-[var(--color-border)] px-5 py-6 sm:px-8 lg:flex-row lg:items-end">
         <div>
-          {onExport && (
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--color-primary)] mb-2">
-              <span className="bg-[var(--color-primary)]/10 text-[var(--color-primary)] px-2 py-0.5 rounded border border-[var(--color-primary)]/30">
-                GIAI ĐOẠN II // MACROCYCLE
-              </span>
-              <span className="text-[var(--color-text-muted)]">
-                • Đo Lường Theo Dõi v2.4
-              </span>
-            </div>
-          )}
-          <h2 className="text-3xl font-bold mb-2">Phân Tích & Tuyến Tiến Độ</h2>
-          <p className="text-sm text-[var(--color-text-muted)] max-w-xl">
-            Theo Dõi Mật Độ Cơ Thể • Giai Đoạn Meso II (Tăng Cơ Nạc) •{' '}
+          <h1 className="mb-1 text-3xl font-bold tracking-tight">Tiến độ</h1>
+          <p className="text-sm text-[var(--color-text-muted)]">
             {workoutHistory.filter((s) => s.status === 'COMPLETED').length} buổi
             tập hoàn thành
           </p>
@@ -146,7 +134,7 @@ export default function Progress({
           {onExport && (
             <button
               onClick={onExport}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[var(--color-app-bg)] text-white border border-[var(--color-border)] hover:bg-[var(--color-card-hover)] px-5 py-2.5 rounded-xl text-xs font-bold transition-colors"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[var(--color-app-bg)] text-text-main border border-[var(--color-border)] hover:bg-[var(--color-card-hover)] px-5 py-2.5 rounded-xl text-xs font-bold transition-colors"
             >
               <Download className="w-4 h-4" /> Xuất File CSV
             </button>
@@ -154,13 +142,13 @@ export default function Progress({
           {onLogWeight && (
             <button
               onClick={handleLogWeight}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[var(--color-primary)] text-black hover:bg-[var(--color-primary-dark)] px-5 py-2.5 rounded-xl text-xs font-bold transition-colors"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[var(--color-primary)] text-on-primary hover:bg-[var(--color-primary-dark)] px-5 py-2.5 rounded-xl text-xs font-bold transition-colors"
             >
               <Plus className="w-4 h-4" /> Ghi Cân Nặng
             </button>
           )}
         </div>
-      </div>
+      </header>
 
       {/* Weight Chart */}
       <Card className="h-96 flex flex-col">
@@ -182,7 +170,7 @@ export default function Progress({
                   CÂN BAN ĐẦU
                 </div>
                 <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-bold text-white">
+                  <span className="text-2xl font-bold text-text-main">
                     {startingWeight.toFixed(1)}
                   </span>
                   <span className="text-xs text-[var(--color-text-muted)]">
@@ -287,7 +275,7 @@ export default function Progress({
                 {user.target_weight !== null && (
                   <ReferenceLine
                     y={user.target_weight}
-                    stroke="#60a5fa"
+                    stroke="var(--color-chart-carb)"
                     strokeDasharray="3 3"
                     strokeWidth={1.5}
                     strokeOpacity={0.8}
@@ -320,7 +308,7 @@ export default function Progress({
             </ResponsiveContainer>
           )}
           {weightLogs.length >= 2 && user.target_weight !== null && (
-            <div className="absolute top-2 left-4 text-xs text-[#60a5fa] font-bold uppercase tracking-widest">
+            <div className="absolute top-2 left-4 text-xs text-chart-carb font-bold uppercase tracking-widest">
               GIỚI HẠN MỤC TIÊU: {user.target_weight.toFixed(1)} KG
             </div>
           )}
@@ -375,7 +363,7 @@ export default function Progress({
                       Tuần {i + 1} ({w.weekLabel})
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className="text-white text-xs">
+                      <span className="text-text-main text-xs">
                         {w.volume.toLocaleString()} kg
                       </span>
                       {w.change && (
@@ -420,11 +408,11 @@ export default function Progress({
                 {user.target_protein !== null && `(${user.target_protein}g)`}
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-[#60a5fa] rounded"></span> Tinh
+                <span className="w-2.5 h-2.5 bg-chart-carb rounded"></span> Tinh
                 Bột {user.target_carbs !== null && `(${user.target_carbs}g)`}
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-[#fb923c] rounded"></span> Béo{' '}
+                <span className="w-2.5 h-2.5 bg-chart-fat rounded"></span> Béo{' '}
                 {user.target_fat !== null && `(${user.target_fat}g)`}
               </span>
             </div>
@@ -453,11 +441,15 @@ export default function Progress({
                   }}
                 />
                 <Bar dataKey="pro" stackId="a" fill="var(--color-primary)" />
-                <Bar dataKey="carb" stackId="a" fill="#60a5fa" />
+                <Bar
+                  dataKey="carb"
+                  stackId="a"
+                  fill="var(--color-chart-carb)"
+                />
                 <Bar
                   dataKey="fat"
                   stackId="a"
-                  fill="#fb923c"
+                  fill="var(--color-chart-fat)"
                   radius={[4, 4, 0, 0]}
                 >
                   {nutritionHistory.map((entry, index) => (

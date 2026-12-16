@@ -193,7 +193,7 @@ export default function ExerciseCard({
               applyProgressionSuggestion(workoutExercise.id);
               setInputRevision((revision) => revision + 1);
             }}
-            className="min-h-10 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-xs font-semibold text-black"
+            className="min-h-10 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-xs font-semibold text-on-primary"
           >
             Áp dụng gợi ý
           </button>
@@ -242,7 +242,7 @@ export default function ExerciseCard({
       {/* Add Set Button */}
       <button
         onClick={() => addSet(workoutExercise.id)}
-        className="w-full mt-4 py-3 rounded-xl border border-dashed border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-white hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)]/5 transition-colors flex items-center justify-center gap-2 text-sm font-semibold"
+        className="w-full mt-4 py-3 rounded-xl border border-dashed border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-text-main hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)]/5 transition-colors flex items-center justify-center gap-2 text-sm font-semibold"
       >
         <Plus className="w-4 h-4" /> Thêm Hiệp
       </button>

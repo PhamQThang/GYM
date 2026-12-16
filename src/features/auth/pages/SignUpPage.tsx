@@ -87,7 +87,7 @@ function SignUpField({
           required
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className={`${inputClass} border-neutral-500 pl-11 placeholder:text-neutral-400 aria-invalid:border-red-400 ${isPassword ? 'pr-12' : ''}`}
+          className={`${inputClass} pl-11 placeholder:text-text-muted aria-invalid:border-red-400 ${isPassword ? 'pr-12' : ''}`}
         />
         {isPassword && (
           <button

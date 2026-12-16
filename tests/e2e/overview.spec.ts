@@ -455,3 +455,54 @@ test('tập lần đã dời trước khi cùng ngày có hai lần của một 
     todayRows.getByRole('button', { name: 'Tập Push' })
   ).toBeVisible();
 });
+
+test('giữ chỉ báo focus khi dùng bàn phím với điều hướng trên điện thoại', async ({
+  context,
+  page
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await mockTracker(context, { initial: overviewFixture('weekly') });
+  await page.goto('/');
+
+  const navigation = page.getByRole('navigation', { name: 'Điều hướng phụ' });
+  const workout = navigation.getByRole('link', { name: 'Tập Luyện' });
+  await navigation.getByRole('link', { name: 'Tổng Quan' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(workout).toBeFocused();
+  await expect(workout).toHaveCSS('outline-style', 'solid');
+
+  await page.keyboard.press('Enter');
+  await expect(workout).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL('/workout');
+});
+
+test('đổi giao diện sáng và tối qua các trang và sau khi tải lại', async ({
+  context,
+  page
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await mockTracker(context, { initial: overviewFixture('weekly') });
+  await page.goto('/');
+
+  const appearance = page.getByRole('combobox', { name: 'Giao diện' });
+  const body = page.locator('body');
+  await expect(appearance).toHaveValue('dark');
+  await expect(body).toHaveCSS('background-color', 'rgb(34, 33, 31)');
+
+  await appearance.selectOption({ label: 'Sáng' });
+  await expect(body).toHaveCSS('background-color', 'rgb(244, 241, 235)');
+  await page
+    .getByRole('navigation', { name: 'Điều hướng phụ' })
+    .getByRole('link', { name: 'Dinh Dưỡng' })
+    .click();
+  await expect(page).toHaveURL('/nutrition');
+  await page.reload();
+  await expect(appearance).toHaveValue('light');
+  await expect(body).toHaveCSS('background-color', 'rgb(244, 241, 235)');
+
+  await appearance.selectOption({ label: 'Tối' });
+  await page.reload();
+  await expect(appearance).toHaveValue('dark');
+  await expect(body).toHaveCSS('background-color', 'rgb(34, 33, 31)');
+});

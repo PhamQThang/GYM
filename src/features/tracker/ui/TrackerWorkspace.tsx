@@ -66,7 +66,7 @@ export default function TrackerWorkspace({
     <TrackerLayout
       syncStatus={status}
       connection={
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] px-4 py-1.5 text-xs sm:py-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-[var(--color-text-muted)]">
           <span role="status">{error ?? connectionStatus}</span>
           <div className="flex flex-wrap gap-2">
             {status === 'failed' && (

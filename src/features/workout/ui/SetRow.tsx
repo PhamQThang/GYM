@@ -305,7 +305,7 @@ const SetRow = React.memo(function SetRow({
                 aria-label={`Bỏ hoàn thành hiệp ${workoutSet.set_number}`}
                 onClick={() => uncompleteSet(workoutSet.id)}
                 title="Bỏ hoàn thành"
-                className="w-11 h-11 md:w-12 md:h-12 bg-[var(--color-primary)]/20 text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-black rounded-xl flex items-center justify-center transition-colors group outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
+                className="w-11 h-11 md:w-12 md:h-12 bg-[var(--color-primary)]/20 text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-on-primary rounded-xl flex items-center justify-center transition-colors group outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
               >
                 <Check className="w-5 h-5 md:w-6 md:h-6 group-hover:scale-110 transition-transform" />
               </button>
@@ -320,7 +320,7 @@ const SetRow = React.memo(function SetRow({
                 !!weightError ||
                 !!repsError
               }
-              className="w-11 h-11 md:w-12 md:h-12 bg-[var(--color-card-bg)] hover:bg-[var(--color-primary)] text-[var(--color-text-muted)] hover:text-black rounded-xl border border-[var(--color-border)] hover:border-[var(--color-primary)] transition-all flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed group outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
+              className="w-11 h-11 md:w-12 md:h-12 bg-[var(--color-card-bg)] hover:bg-[var(--color-primary)] text-[var(--color-text-muted)] hover:text-on-primary rounded-xl border border-[var(--color-border)] hover:border-[var(--color-primary)] transition-all flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed group outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
             >
               <Check className="w-5 h-5 md:w-6 md:h-6 group-hover:scale-110 transition-transform" />
             </button>
@@ -341,7 +341,7 @@ const SetRow = React.memo(function SetRow({
           <button
             aria-label={`Sao chép hiệp ${workoutSet.set_number}`}
             onClick={() => duplicateSet(workoutSet.id)}
-            className="p-1.5 text-[var(--color-text-muted)] hover:text-white rounded hover:bg-[var(--color-card-bg)] transition-colors outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
+            className="p-1.5 text-[var(--color-text-muted)] hover:text-text-main rounded hover:bg-[var(--color-card-bg)] transition-colors outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
             title="Sao Chép"
           >
             <Copy className="w-4 h-4" />
@@ -380,7 +380,7 @@ const SetRow = React.memo(function SetRow({
               removeSet(workoutSet.id);
               setShowMenu(false);
             }}
-            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 bg-red-500/10 text-red-500 active:bg-red-500/20 rounded-lg font-semibold border border-red-500/20"
+            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 bg-red-500/10 text-red-400 active:bg-red-500/20 rounded-lg font-semibold border border-red-500/20"
           >
             <Trash2 className="w-4 h-4" /> Xóa hiệp
           </button>

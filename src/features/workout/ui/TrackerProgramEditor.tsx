@@ -22,7 +22,7 @@ import { ROUTES } from '../../../shared/routing/navigation';
 const secondaryButton =
   'rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold hover:bg-[var(--color-card-hover)] disabled:opacity-40';
 const primaryButton =
-  'rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-semibold text-black disabled:opacity-40';
+  'rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-semibold text-on-primary disabled:opacity-40';
 const field =
   'w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-app-bg)] px-3 py-2 text-sm';
 

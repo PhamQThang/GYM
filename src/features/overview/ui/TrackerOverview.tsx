@@ -196,7 +196,6 @@ export default function TrackerOverview({ today }: { today: string }) {
 
   return (
     <Overview
-      today={today}
       user={{
         ...getTrackerDisplayUser(user),
         target_calories: nutrition.target.calories,

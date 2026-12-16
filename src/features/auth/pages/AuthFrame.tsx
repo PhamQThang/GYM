@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Dumbbell, LoaderCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ThemePicker } from '../../../shared/ui/ThemePicker';
 
 export function AuthFrame({
   title,
@@ -16,7 +17,7 @@ export function AuthFrame({
   const split = Boolean(aside);
   return (
     <main
-      className={`flex min-h-dvh items-center justify-center bg-[var(--color-app-bg)] text-[var(--color-text-main)] ${split ? 'p-3 sm:p-6 lg:p-8' : 'px-4 py-10'}`}
+      className={`flex min-h-dvh items-center justify-center bg-app-bg text-text-main ${split ? 'p-3 sm:p-6 lg:p-8' : 'px-4 py-10'}`}
     >
       <div
         className={
@@ -30,35 +31,27 @@ export function AuthFrame({
           className={
             split
               ? 'mx-auto flex w-full min-w-0 max-w-[31rem] flex-col justify-center px-5 py-6 sm:px-9 lg:px-10 lg:py-8'
-              : 'w-full rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel-bg)] p-6 shadow-2xl sm:p-8'
+              : 'w-full rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel-bg)] p-6 shadow-2xl shadow-black/25 sm:p-8'
           }
           aria-labelledby="auth-title"
         >
           <div
-            className={`flex items-center gap-3 text-[var(--color-primary)] ${split ? 'mb-5 lg:mb-7' : 'mb-8'}`}
+            className={`flex flex-wrap items-center justify-between gap-2 ${split ? 'mb-5 lg:mb-7' : 'mb-8'}`}
           >
-            <span
-              className={
-                split
-                  ? 'grid size-9 place-items-center rounded-lg bg-[var(--color-primary)] text-black'
-                  : ''
-              }
-            >
-              <Dumbbell
-                aria-hidden="true"
-                className={split ? 'size-5' : 'size-7'}
-              />
-            </span>
-            <span className="text-sm font-bold tracking-[0.2em]">
-              PULSE / KINETIC
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-on-primary">
+                <Dumbbell aria-hidden="true" className="size-5" />
+              </span>
+              <span className="text-sm font-bold">PULSE / KINETIC</span>
+            </div>
+            <ThemePicker />
           </div>
           <h1
             id="auth-title"
             className={
               split
                 ? 'text-3xl font-extrabold tracking-tight sm:text-4xl'
-                : 'text-2xl font-bold'
+                : 'text-3xl font-bold tracking-tight'
             }
           >
             {title}

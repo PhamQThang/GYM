@@ -14,7 +14,7 @@ export default function Workout({ children }: { children: ReactNode }) {
     <WorkoutPage>
       <nav
         aria-label="Menu tập luyện"
-        className="mx-auto mb-8 flex w-fit max-w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-panel-bg)] p-1"
+        className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-panel-bg)] p-1 sm:w-fit"
       >
         {WORKOUT_TABS.map(({ id, path, label }) => (
           <NavLink
@@ -22,10 +22,10 @@ export default function Workout({ children }: { children: ReactNode }) {
             to={path}
             end
             className={({ isActive }) =>
-              `rounded-lg px-4 py-2.5 text-sm font-semibold transition-all sm:px-6 ${
+              `rounded-lg border px-2 py-2.5 text-center text-sm font-semibold transition-colors sm:px-6 ${
                 isActive
-                  ? 'bg-[var(--color-primary)] text-black shadow-md'
-                  : 'text-[var(--color-text-muted)] hover:text-white'
+                  ? 'border-[var(--color-primary)]/25 bg-[var(--color-primary)]/12 text-[var(--color-primary)]'
+                  : 'border-transparent text-[var(--color-text-muted)] hover:bg-[var(--color-card-bg)] hover:text-[var(--color-text-main)]'
               }`
             }
           >
@@ -56,9 +56,9 @@ export function WorkoutStart({
   suggestedDays?: ReadonlySet<string>;
 }) {
   return (
-    <div className="bg-[var(--color-panel-bg)] rounded-3xl p-8 border border-[var(--color-border)] shadow-xl text-center">
-      <h2 className="text-3xl font-bold mb-2">Chương Trình Bắt Đầu</h2>
-      <p className="text-[var(--color-text-muted)] text-sm max-w-lg mx-auto mb-8">
+    <section className="intro-surface rounded-3xl border border-[var(--color-border)] px-5 py-6 sm:px-8">
+      <h1 className="mb-1 text-3xl font-bold tracking-tight">Chọn buổi tập</h1>
+      <p className="mb-5 text-sm text-[var(--color-text-muted)]">
         Chọn một ngày tập để bắt đầu ghi nhận.
       </p>
 
@@ -79,7 +79,7 @@ export function WorkoutStart({
               <button
                 key={day.id}
                 onClick={() => (canStart ? onStart(day.id) : onOpenProgram())}
-                className={`border p-6 rounded-2xl flex flex-col items-center justify-center transition-all group ${
+                className={`group flex flex-col items-center justify-center rounded-2xl border p-5 text-center transition-colors ${
                   canStart
                     ? 'bg-[var(--color-app-bg)] hover:bg-[var(--color-primary)]/10 hover:border-[var(--color-primary)]/50 border-[var(--color-border)]'
                     : 'bg-[var(--color-card-bg)]/50 border-red-500/20 hover:border-red-500/50 hover:bg-red-500/5'
@@ -118,6 +118,6 @@ export function WorkoutStart({
           })}
       </div>
       {workoutDays.length === 0 && empty}
-    </div>
+    </section>
   );
 }

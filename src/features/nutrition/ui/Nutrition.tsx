@@ -154,10 +154,10 @@ export default function Nutrition({
   };
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-4 p-3 pb-24 sm:p-6 sm:pb-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <div className="grid w-full gap-4 pb-6">
+      <header className="intro-surface flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-[var(--color-border)] px-5 py-6 sm:px-8">
         <div>
-          <h1 className="text-3xl font-semibold">Dinh dưỡng</h1>
+          <h1 className="mb-1 text-3xl font-bold tracking-tight">Dinh dưỡng</h1>
           <p className={muted}>
             {selectedDate === today
               ? 'Hôm nay'

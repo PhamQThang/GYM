@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  History,
   ChevronRight,
   Dumbbell,
   Timer,
@@ -50,19 +49,14 @@ export default function WorkoutHistory({
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--color-primary)] mb-2">
-            <History className="w-4 h-4" />
-            <span>KHO DỮ LIỆU CHUYÊN SÂU • Tất Cả Buổi Tập Đã Ghi</span>
-          </div>
-          <h2 className="text-3xl font-bold mb-2">Lịch Sử Tập Luyện</h2>
-          <p className="text-sm text-[var(--color-text-muted)]">
-            {completed.length} buổi tập đã hoàn thành
-          </p>
-        </div>
-      </div>
+      <header className="intro-surface rounded-3xl border border-[var(--color-border)] px-5 py-6 sm:px-8">
+        <h1 className="mb-1 text-3xl font-bold tracking-tight">
+          Lịch sử tập luyện
+        </h1>
+        <p className="text-sm text-[var(--color-text-muted)]">
+          {completed.length} buổi tập đã hoàn thành
+        </p>
+      </header>
 
       {/* Empty state */}
       {completed.length === 0 && (

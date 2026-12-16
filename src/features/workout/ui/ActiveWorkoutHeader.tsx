@@ -26,7 +26,7 @@ export default function ActiveWorkoutHeader({
   const s = (remaining % 60).toString().padStart(2, '0');
 
   return (
-    <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel-bg)] p-3 sm:p-6 lg:p-8">
+    <div className="intro-surface rounded-2xl border border-[var(--color-border)] p-3 sm:p-6 lg:p-8">
       <div className="flex flex-col justify-between gap-2 sm:gap-6 md:flex-row md:items-start">
         <div>
           <div className="mb-1 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-primary)] sm:mb-2 sm:text-xs">
@@ -71,7 +71,7 @@ export default function ActiveWorkoutHeader({
               aria-label={soundEnabled ? 'Tắt âm báo nghỉ' : 'Bật âm báo nghỉ'}
               className={`my-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors sm:ml-2 sm:size-8 ${
                 soundEnabled
-                  ? 'bg-[rgba(74,222,128,0.1)] text-[var(--color-primary)] hover:bg-[rgba(74,222,128,0.2)]'
+                  ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)] hover:bg-[var(--color-primary)]/20'
                   : 'bg-[var(--color-card-bg)] text-[var(--color-text-muted)] hover:bg-[var(--color-card-hover)]'
               }`}
             >
@@ -85,7 +85,7 @@ export default function ActiveWorkoutHeader({
 
           <button
             onClick={onFinish}
-            className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] px-3 text-xs font-semibold transition-colors hover:bg-[var(--color-card-hover)] sm:border-transparent sm:bg-[var(--color-primary)] sm:px-8 sm:py-3.5 sm:text-base sm:font-bold sm:text-black sm:hover:bg-[var(--color-primary-dark)]"
+            className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] px-3 text-xs font-semibold transition-colors hover:bg-[var(--color-card-hover)] sm:border-transparent sm:bg-[var(--color-primary)] sm:px-8 sm:py-3.5 sm:text-base sm:font-bold sm:text-on-primary sm:hover:bg-[var(--color-primary-dark)]"
           >
             <Check className="hidden size-5 sm:block" />
             Kết Thúc Tập

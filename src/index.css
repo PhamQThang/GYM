@@ -1,19 +1,77 @@
 @import 'tailwindcss';
 
-@theme {
-  --color-app-bg: #0a0a0a;
-  --color-panel-bg: #121212;
-  --color-card-bg: #1a1a1a;
-  --color-card-hover: #222222;
-  --color-primary: #4ade80;
-  --color-primary-dark: #22c55e;
-  --color-text-main: #f5f5f5;
-  --color-text-muted: #a3a3a3;
-  --color-border: #2a2a2a;
+@theme static {
+  --color-app-bg: #f4f1eb;
+  --color-panel-bg: #fffdf9;
+  --color-card-bg: #f1eae1;
+  --color-card-hover: #eae0d5;
+  --color-hero-bg: #ece4d8;
+  --color-primary: #8f4835;
+  --color-primary-dark: #793b2a;
+  --color-on-primary: #fff8f1;
+  --color-text-main: #2b2724;
+  --color-text-muted: #625850;
+  --color-border: #ded5ca;
+  --color-blue-400: #46657d;
+  --color-orange-400: #984b27;
+  --color-purple-400: #755981;
+  --color-emerald-400: #34684e;
+  --color-amber-300: #805613;
+  --color-yellow-500: #805613;
+  --color-red-300: #8d3436;
+  --color-red-400: #9a3c3b;
+  --color-red-500: #a23b37;
+  --color-red-600: #862e2b;
+  --color-rose-300: #8d3436;
+  --color-chart-carb: #46657d;
+  --color-chart-fat: #8c661c;
+  --color-chart-other: #755981;
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-app-bg: #22211f;
+  --color-panel-bg: #2c2a27;
+  --color-card-bg: #35312b;
+  --color-card-hover: #433d33;
+  --color-hero-bg: #37332b;
+  --color-primary: #d8b580;
+  --color-primary-dark: #c8a267;
+  --color-on-primary: #2b2115;
+  --color-text-main: #f5eee2;
+  --color-text-muted: #c8bfb1;
+  --color-border: #48433b;
+  --color-blue-400: #91b8d2;
+  --color-orange-400: #e4a37c;
+  --color-purple-400: #c7aed3;
+  --color-emerald-400: #8ac6a2;
+  --color-amber-300: #e8c189;
+  --color-yellow-500: #e8c189;
+  --color-red-300: #ffc0b7;
+  --color-red-400: #f5a69d;
+  --color-rose-300: #ffc0b7;
+  --color-chart-carb: #91b8d2;
+  --color-chart-fat: #d4926f;
+  --color-chart-other: #c7aed3;
 }
 
 body {
   @apply bg-[var(--color-app-bg)] text-[var(--color-text-main)] font-sans antialiased;
+}
+
+@layer base {
+  :where(a, button, select, summary):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+  }
+}
+
+@utility intro-surface {
+  background-color: var(--color-hero-bg);
 }
 
 .hide-scrollbar::-webkit-scrollbar {

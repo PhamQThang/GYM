@@ -173,7 +173,7 @@ export default function WorkoutSummary({
             <div className="flex gap-3">
               <button
                 onClick={() => setShowDiscardConfirm(false)}
-                className="flex-1 py-3 bg-[var(--color-app-bg)] text-white rounded-xl font-semibold border border-[var(--color-border)] transition-colors hover:bg-gray-800"
+                className="flex-1 py-3 bg-app-bg text-text-main rounded-xl font-semibold border border-[var(--color-border)] transition-colors hover:bg-card-hover"
               >
                 Tiếp Tục Đánh Giá
               </button>
@@ -297,13 +297,13 @@ export default function WorkoutSummary({
           <>
             <button
               onClick={() => setShowDiscardConfirm(true)}
-              className="flex-1 flex items-center justify-center gap-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white px-6 py-4 rounded-xl font-bold transition-all border border-red-500/20"
+              className="flex-1 flex items-center justify-center gap-2 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white px-6 py-4 rounded-xl font-bold transition-all border border-red-500/20"
             >
               <Trash2 className="w-5 h-5" /> Hủy
             </button>
             <button
               onClick={handleSave}
-              className="flex-[2] flex items-center justify-center gap-2 bg-[var(--color-primary)] text-black hover:brightness-110 px-8 py-4 rounded-xl font-bold transition-all shadow-[0_0_20px_rgba(var(--color-primary-rgb),0.3)]"
+              className="flex-[2] flex items-center justify-center gap-2 bg-primary text-on-primary hover:brightness-110 px-8 py-4 rounded-xl font-bold transition-colors"
             >
               <Save className="w-5 h-5" /> Lưu buổi tập
             </button>
@@ -312,13 +312,13 @@ export default function WorkoutSummary({
           <>
             <button
               onClick={handleOverview}
-              className="flex-1 flex items-center justify-center gap-2 bg-[var(--color-app-bg)] text-white hover:bg-gray-800 px-6 py-4 rounded-xl font-bold transition-all border border-[var(--color-border)]"
+              className="flex-1 flex items-center justify-center gap-2 bg-app-bg text-text-main hover:bg-card-hover px-6 py-4 rounded-xl font-bold transition-all border border-[var(--color-border)]"
             >
               Tổng Quan
             </button>
             <button
               onClick={handleHistory}
-              className="flex-[2] flex items-center justify-center gap-2 bg-white text-black hover:bg-gray-200 px-8 py-4 rounded-xl font-bold transition-colors shadow-lg"
+              className="flex-[2] flex items-center justify-center gap-2 bg-primary text-on-primary hover:bg-primary-dark px-8 py-4 rounded-xl font-bold transition-colors shadow-lg"
             >
               Xem Lịch Sử <ArrowRight className="w-5 h-5" />
             </button>
@@ -330,7 +330,7 @@ export default function WorkoutSummary({
         <div className="flex justify-center mt-4">
           <button
             onClick={handleOverview}
-            className="text-sm text-[var(--color-text-muted)] hover:text-white transition-colors underline underline-offset-4"
+            className="text-sm text-text-muted hover:text-text-main transition-colors underline underline-offset-4"
           >
             Trở Về Tổng Quan
           </button>

@@ -11,7 +11,7 @@ export function Card({ children, className }: CardProps) {
   return (
     <div
       className={cn(
-        'bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-2xl p-6',
+        'rounded-[1.125rem] border border-[var(--color-border)] bg-[var(--color-panel-bg)] p-5',
         className
       )}
     >
@@ -22,7 +22,9 @@ export function Card({ children, className }: CardProps) {
 
 export function CardHeader({ children, className }: CardProps) {
   return (
-    <div className={cn('flex items-start justify-between mb-6', className)}>
+    <div
+      className={cn('mb-5 flex items-start justify-between gap-3', className)}
+    >
       {children}
     </div>
   );
@@ -32,7 +34,7 @@ export function CardTitle({ children, className }: CardProps) {
   return (
     <h3
       className={cn(
-        'text-xs font-semibold uppercase tracking-widest text-[var(--color-text-muted)]',
+        'text-xs font-semibold tracking-wide text-[var(--color-text-muted)]',
         className
       )}
     >

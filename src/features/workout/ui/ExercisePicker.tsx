@@ -88,8 +88,8 @@ export default function ExercisePicker({
                   onClick={() => selectGroup(filter.id)}
                   className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] ${
                     filter.id === selectedGroup
-                      ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-black'
-                      : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-white'
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-on-primary'
+                      : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-text-main'
                   }`}
                 >
                   {filter.label}

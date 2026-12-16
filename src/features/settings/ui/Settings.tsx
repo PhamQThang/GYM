@@ -165,16 +165,12 @@ export default function Settings() {
           ))}
         </div>
       )}
-      <div className="flex justify-between items-center bg-[var(--color-panel-bg)] border border-[var(--color-border)] p-6 rounded-2xl">
-        <div>
-          <h2 className="text-2xl font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
-            Cài Đặt Hệ Thống
-          </h2>
-          <p className="text-sm text-[var(--color-text-muted)] mt-1">
-            Cá nhân hoá trải nghiệm và sao lưu dữ liệu tracker đã đồng bộ.
-          </p>
-        </div>
-      </div>
+      <header className="intro-surface rounded-3xl border border-[var(--color-border)] px-5 py-6 sm:px-8">
+        <h1 className="mb-1 text-3xl font-bold tracking-tight">Cài đặt</h1>
+        <p className="text-sm text-[var(--color-text-muted)]">
+          Cá nhân hoá trải nghiệm và sao lưu dữ liệu tracker đã đồng bộ.
+        </p>
+      </header>
 
       {message && (
         <div
@@ -336,33 +332,33 @@ export default function Settings() {
           <div className="flex items-center gap-8 mb-8 text-sm font-medium text-[var(--color-text-muted)]">
             <div>
               Hệ Mét:{' '}
-              <span className="text-white ml-2">
+              <span className="text-text-main ml-2">
                 {user.weight_unit?.toUpperCase() || 'KG'}
               </span>
             </div>
             <div>
               Năng Lượng:{' '}
-              <span className="text-white ml-2">
+              <span className="text-text-main ml-2">
                 {user.energy_unit?.toUpperCase() || 'KCAL'}
               </span>
             </div>
             <div>
-              Phiên Bản: <span className="text-white ml-2">V1.0.8</span>
+              Phiên Bản: <span className="text-text-main ml-2">V1.0.8</span>
             </div>
           </div>
 
           <div className="flex flex-col gap-4 max-w-sm">
             <button
               onClick={exportData}
-              className="flex items-center justify-between bg-[var(--color-app-bg)] border border-[var(--color-border)] hover:bg-emerald-500/10 hover:border-emerald-500/30 hover:text-emerald-400 transition-colors p-4 rounded-xl text-sm font-bold text-left group"
+              className="group flex items-center justify-between rounded-xl border border-[var(--color-border)] bg-[var(--color-app-bg)] p-4 text-left text-sm font-bold transition-colors hover:border-[var(--color-primary)]/30 hover:bg-[var(--color-primary)]/10 hover:text-[var(--color-primary)]"
             >
               <div className="flex flex-col">
                 <span>Sao Lưu (Export)</span>
-                <span className="text-[10px] text-[var(--color-text-muted)] mt-0.5 group-hover:text-emerald-400/70 font-normal">
+                <span className="mt-0.5 text-[10px] font-normal text-[var(--color-text-muted)]">
                   Tải xuống tệp .json toàn bộ hệ thống
                 </span>
               </div>
-              <Download className="w-5 h-5 text-[var(--color-text-muted)] group-hover:text-emerald-400" />
+              <Download className="size-5 text-[var(--color-text-muted)] group-hover:text-[var(--color-primary)]" />
             </button>
 
             <button

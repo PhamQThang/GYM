@@ -14,7 +14,7 @@ const field =
 const secondary =
   'min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold hover:bg-[var(--color-card-hover)]';
 const primary =
-  'min-h-11 rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-bold text-black hover:brightness-110';
+  'min-h-11 rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-bold text-on-primary hover:brightness-110';
 
 export default function StarterPlanForm({
   onUse,
