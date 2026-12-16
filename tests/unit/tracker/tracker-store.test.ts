@@ -41,6 +41,21 @@ function importLegacyState(state: unknown, version = 4) {
     .importState(readLegacyTrackerState(JSON.stringify({ state, version })));
 }
 
+it('starts the editor with an unnamed profile and zero targets', () => {
+  const user = useTrackerStore.getInitialState().user;
+  const account = createEmptyPersonalTracker(user.id, 'Người tập').user;
+
+  expect(user).toEqual({ ...account, name: '' });
+  expect(user).toMatchObject({
+    current_weight: 0,
+    target_weight: 0,
+    target_calories: 0,
+    target_protein: 0,
+    target_carbs: 0,
+    target_fat: 0
+  });
+});
+
 describe('personal workout plans', () => {
   const get = useTrackerStore.getState;
   const fields = {

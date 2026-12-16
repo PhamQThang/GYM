@@ -107,6 +107,7 @@ export default function ExerciseLibrary({
             {ex.is_custom && onHide && (
               <div className="mt-auto pt-4 border-t border-[var(--color-border)] flex gap-2 justify-end">
                 <button
+                  aria-label={`Xóa ${ex.name} khỏi thư viện`}
                   onClick={() => {
                     if (
                       confirm(
@@ -118,7 +119,7 @@ export default function ExerciseLibrary({
                   }}
                   className="w-8 h-8 rounded-lg bg-[var(--color-app-bg)] hover:bg-red-500/20 text-[var(--color-text-muted)] hover:text-red-400 flex items-center justify-center transition-colors"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 aria-hidden="true" className="w-4 h-4" />
                 </button>
               </div>
             )}

@@ -363,6 +363,59 @@ test('tổng kết tuần hiển thị buổi tập, reps ở cùng mức tạ v
     .toBeLessThanOrEqual(1280);
 });
 
+test('hiển thị calo đã ăn khi mục tiêu bằng 0, kể cả sau khi tải lại', async ({
+  context,
+  page
+}) => {
+  const initial = overviewFixture('weekly');
+  initial.data.mealTemplates.push({
+    ...flags,
+    id: 'breakfast-template',
+    user_id: owner,
+    name: 'Bữa sáng',
+    scheduled_time: '07:00',
+    description: ''
+  });
+  initial.data.meals.push({
+    id: 'breakfast',
+    user_id: owner,
+    date: '2026-12-09',
+    template_id: 'breakfast-template',
+    name: 'Bữa sáng',
+    scheduled_time: '07:00',
+    description: '',
+    status: 'CONSUMED'
+  });
+  initial.data.mealItems.push({
+    id: 'breakfast-item',
+    meal_id: 'breakfast',
+    name: 'Yến mạch',
+    calories: 275,
+    protein: 10,
+    carbs: 43,
+    fat: 7,
+    logged_at: fixedTime.toISOString()
+  });
+  await mockTracker(context, { initial });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/');
+
+  const card = page
+    .locator('div')
+    .filter({
+      has: page.getByRole('heading', { name: 'Calo hàng ngày' }),
+      hasText: 'Chưa đặt mục tiêu calo'
+    })
+    .last();
+  const actualCalories = card.getByText('275', { exact: true });
+  await expect(actualCalories).toBeVisible();
+  await page.reload();
+
+  await expect(actualCalories).toBeVisible();
+  await expect(card.getByRole('progressbar')).toHaveCount(0);
+  await expect(card).not.toContainText(/NaN|Infinity|KCAL CÒN LẠI/);
+});
+
 test('tổng kết tuần mới có trạng thái trống khi chưa đủ dữ liệu', async ({
   context,
   page

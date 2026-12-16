@@ -270,18 +270,26 @@ export default function ProgramEditor({
                         {actions && !isEditing && (
                           <div className="flex flex-col gap-1 mt-1 shrink-0">
                             <button
+                              aria-label={`Đưa ${ex.name} lên`}
                               onClick={moveUp}
                               disabled={index === 0}
                               className="p-1 text-[var(--color-text-muted)] hover:text-text-main disabled:opacity-30 disabled:hover:text-[var(--color-text-muted)] rounded"
                             >
-                              <ArrowUp className="w-3.5 h-3.5" />
+                              <ArrowUp
+                                aria-hidden="true"
+                                className="w-3.5 h-3.5"
+                              />
                             </button>
                             <button
+                              aria-label={`Đưa ${ex.name} xuống`}
                               onClick={moveDown}
                               disabled={index === dayExercises.length - 1}
                               className="p-1 text-[var(--color-text-muted)] hover:text-text-main disabled:opacity-30 disabled:hover:text-[var(--color-text-muted)] rounded"
                             >
-                              <ArrowDown className="w-3.5 h-3.5" />
+                              <ArrowDown
+                                aria-hidden="true"
+                                className="w-3.5 h-3.5"
+                              />
                             </button>
                           </div>
                         )}
@@ -523,6 +531,7 @@ export default function ProgramEditor({
                             </button>
 
                             <button
+                              aria-label={`Xóa ${ex.name} khỏi ngày tập`}
                               onClick={() => {
                                 if (
                                   confirm(
@@ -534,7 +543,7 @@ export default function ProgramEditor({
                               }}
                               className="w-8 h-8 flex items-center justify-center rounded-lg border border-[var(--color-border)] hover:bg-red-500/20 text-[var(--color-text-muted)] hover:text-red-400"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 aria-hidden="true" className="w-4 h-4" />
                             </button>
                           </div>
                         )}

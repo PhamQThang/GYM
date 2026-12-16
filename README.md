@@ -8,8 +8,6 @@ A personal gym, workout, nutrition, and progress tracking dashboard designed for
 
 [Open the live demo](https://untitled-gules-theta.vercel.app)
 
-_(Note: Screenshot assets are currently missing from the repository.)_
-
 ## Key Features
 
 - **Workout Execution**: Optimized live-recording interface with global rest-timer synchronization across views. Rapidly log sets, track reps, and manage weight seamlessly during intense sessions.
@@ -32,8 +30,8 @@ _(Note: Screenshot assets are currently missing from the repository.)_
 ## Architecture
 
 - `src/app` wires the router, authentication, and query provider. `src/features` groups screens and state by feature. `src/shared` contains reusable UI, route definitions, and the Supabase client. Tests live in `tests/`.
-- The tracker API reads and writes one Supabase snapshot per verified account. TanStack Query caches the confirmed snapshot by account and updates it after the write succeeds.
-- Zustand composes the workout, nutrition, and weight editor state. The tracker sync model debounces edits, preserves unsent drafts in IndexedDB by account, and uses the Supabase revision to detect conflicts.
+- Supabase stores one row per account in `personal_tracker_states`. The JSONB `payload` contains the profile, workouts, nutrition, weight logs, and catalog customizations. The app combines the payload with the built-in catalog when loading the tracker.
+- TanStack Query caches the confirmed snapshot by account. Zustand manages the editable state. Sync debounces edits, preserves unsent drafts in IndexedDB by account, and uses the row's `revision` for optimistic locking.
 - **Data Derivation**: PRs, volume analytics, and weekly progress are dynamically derived from raw interaction metrics rather than being stored as redundant, brittle flags (`is_pr`). This ensures historical datasets can safely adapt to future algorithm upgrades.
 - **Soft Deletion & Idempotency**: Data structures support soft-deletion (e.g. for routines or food items) to perfectly preserve deeply nested historical timeline records (Workout Sets or Consumed Meals) safely without orphaned references.
 - **Routing & Chart Performance**: Incorporating robust code-splitting capabilities via React's `lazy` APIs and `Suspense`; large visualization architectures (Recharts) are isolated on load, vastly improving initially-painted interactive latency.
@@ -50,13 +48,19 @@ The supported runtime range is declared in `package.json`; npm and
    npm ci
    ```
 
-2. **Run the Development Server**
+2. **Set Up Supabase**
+
+   In the Supabase SQL Editor, run the numbered SQL files under [`supabase/`](supabase/) in ascending order, starting with [001](supabase/001_schema.sql) and ending with the latest migration, currently [012](supabase/012_personal_tracker_compact_catalog.sql). For an existing database, apply its pending migrations in the same order.
+
+   Copy `.env.example` to `.env.local` and set the variables listed under [Supabase tracker](#supabase-tracker).
+
+3. **Run the Development Server**
 
    ```bash
    npm run dev
    ```
 
-3. **Validation Commands**
+4. **Validation Commands**
 
    ```bash
    npm run lint  # ESLint
@@ -72,7 +76,7 @@ The supported runtime range is declared in `package.json`; npm and
 - Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` for development and in Vercel for deployment. A project using legacy keys can set `VITE_SUPABASE_ANON_KEY`.
 - The personal tracker uses the existing `personal_tracker_states` table from migration 006. After sign-in, it synchronizes plans, workout history and drafts, custom exercises, nutrition, water, weight, and settings for the verified account.
 - To bring over older data on the same browser and site address, open **Cài đặt** and select **Nhập dữ liệu cũ từ trình duyệt**. You can also restore an exported JSON backup. Both actions ask before replacing the account's tracker data.
-- To verify an edit has reached Supabase, check for **Đã đồng bộ Supabase** at the top of the tracker. Drafts marked as kept on the device can be recovered after reopening the same browser and signing in to the same account. Use **Thử lại** to retry a failed sync.
+- The tracker shows **Đã lưu thay đổi.** when a save reaches Supabase. Drafts marked as kept on the device can be recovered after reopening the same browser and signing in to the same account. Use **Thử lại** to retry a failed sync.
 
 ### Food macro catalog
 
@@ -89,13 +93,11 @@ Apply [migration 011](supabase/011_personal_tracker_backup_v2.sql) before deploy
 For Google sign-in on hosted Supabase, create a Google OAuth Web client. Add the
 hosted Supabase `/auth/v1/callback` URL as a Google authorized redirect URI.
 Enable Google in Supabase Auth and enter the OAuth client ID and secret there.
-Add `http://127.0.0.1:3002/auth/callback` to the Supabase redirect allowlist for
-the local web app connected to the hosted database. Add the equivalent URL for
-any deployed app. The **Tiếp tục với Google** button opens Google's account chooser.
+Add the app's origin followed by `/auth/callback` to the Supabase redirect
+allowlist. For example, use `http://localhost:3000/auth/callback` for the default
+Vite server on localhost and add the equivalent URL for each deployed app.
+The **Tiếp tục với Google** button opens Google's account chooser.
 
 ## Roadmap
 
-- Deployed Demonstration Application.
-- Database & Backend Integration.
-- Comprehensive Authentication Workflow.
-- Progressive Web App (PWA) Offline Functionality.
+- Full offline workout and nutrition tracking.
