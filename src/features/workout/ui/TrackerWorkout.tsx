@@ -20,6 +20,7 @@ import {
   getSessionExerciseId
 } from '../model/workout-plans';
 import { getSuggestedWorkoutDays } from '../model/workout-schedule';
+import { getOrderedWorkoutExercises } from '../model/workout-order';
 import { useState } from 'react';
 
 export default function TrackerWorkout({
@@ -142,12 +143,13 @@ export default function TrackerWorkout({
   const activeDay = workoutDays.find(
     (d) => d.id === activeSession.workout_day_id
   );
-  // Find all workout exercises for this day, sorted by order_index
-  const sessionExercises = workoutExercises
-    .filter(
+  const sessionExercises = getOrderedWorkoutExercises(
+    workoutExercises.filter(
       (we) => we.workout_day_id === activeDay?.id && we.is_active !== false
-    )
-    .sort((a, b) => a.order_index - b.order_index);
+    ),
+    activeSession.loaded_planned_exercises,
+    activeSets
+  );
 
   return (
     <WorkoutPage>

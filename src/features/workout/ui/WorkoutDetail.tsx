@@ -7,39 +7,36 @@ import {
   Check,
   History
 } from 'lucide-react';
-import type {
-  WorkoutSession,
-  WorkoutSet,
-  WorkoutHistoryData
-} from '../../tracker/model/types';
+import { Link } from 'react-router-dom';
+import type { WorkoutSet, WorkoutHistoryData } from '../../tracker/model/types';
+import type { WorkoutHistoryEntry } from '../../history/model/workout-history';
 import {
   durationMinutes,
   formatVietnamDate,
   derivePRsInSession
 } from '../../tracker/model/analytics';
 import { Card } from '../../../shared/ui/Card';
+import { ROUTES } from '../../../shared/routing/navigation';
 import { getWorkoutAdherence } from '../model/workout-adherence';
 
 interface WorkoutDetailProps extends Omit<
   WorkoutHistoryData,
   'workoutHistory'
 > {
-  session: WorkoutSession;
+  entry: WorkoutHistoryEntry;
   onBack: () => void;
 }
 
 export default function WorkoutDetail({
-  session,
+  entry,
   setHistory,
   workoutDays,
   workoutExercises,
   exercises,
   onBack
 }: WorkoutDetailProps) {
+  const { session, completedSets: sessionSets, dateKey, totalVolume } = entry;
   const day = workoutDays.find((d) => d.id === session.workout_day_id);
-  const sessionSets = setHistory.filter(
-    (s) => s.session_id === session.id && s.status === 'COMPLETED'
-  );
   const minutes = durationMinutes(session.start_time, session.end_time);
   const prIds = derivePRsInSession(sessionSets, setHistory, workoutExercises);
   const prCount = prIds.size;
@@ -71,16 +68,32 @@ export default function WorkoutDetail({
 
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--color-primary)] mb-2">
           <History className="w-4 h-4" />
-          <span>CHI TIẾT BUỔI TẬP • Chỉ Xem</span>
+          <span>
+            Chi tiết buổi tập •{' '}
+            {session.status === 'COMPLETED' ? 'Chỉ xem' : 'Chưa hoàn thành'}
+          </span>
         </div>
         <h2 className="text-3xl font-bold mb-1">
           {session.workout_day_name ?? day?.name ?? 'Buổi Tập'}
         </h2>
-        <p className="text-sm text-[var(--color-text-muted)]">
-          {formatVietnamDate(session.start_time)}
-        </p>
+        <time
+          dateTime={dateKey}
+          className="block text-sm text-[var(--color-text-muted)]"
+        >
+          {formatVietnamDate(dateKey)}
+        </time>
         {session.note && (
           <p className="mt-3 whitespace-pre-wrap break-words">{session.note}</p>
+        )}
+        {session.status !== 'COMPLETED' && (
+          <Link
+            to={ROUTES.workout}
+            className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 py-2 font-semibold text-on-primary"
+          >
+            {session.status === 'REVIEWING'
+              ? 'Xem lại buổi tập'
+              : 'Tiếp tục buổi tập'}
+          </Link>
         )}
       </div>
 
@@ -90,15 +103,15 @@ export default function WorkoutDetail({
           {
             icon: TrendingUp,
             label: 'Tổng Khối Lượng',
-            value: `${session.total_volume.toLocaleString()}`,
+            value: totalVolume.toLocaleString(),
             unit: 'kg',
             color: 'text-[var(--color-primary)]'
           },
           {
             icon: Timer,
             label: 'Thời Gian',
-            value: `${minutes}`,
-            unit: 'phút',
+            value: session.end_time ? `${minutes}` : '—',
+            unit: session.end_time ? 'phút' : '',
             color: 'text-blue-400'
           },
           {

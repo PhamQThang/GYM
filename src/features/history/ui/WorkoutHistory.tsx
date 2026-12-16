@@ -15,28 +15,38 @@ import {
 } from '../../tracker/model/analytics';
 import { Card } from '../../../shared/ui/Card';
 import WorkoutDetail from '../../workout/ui/WorkoutDetail';
+import type { WorkoutHistoryEntry } from '../model/workout-history';
+
+interface WorkoutHistoryProps extends Omit<
+  WorkoutHistoryData,
+  'workoutHistory'
+> {
+  entries: WorkoutHistoryEntry[];
+}
 
 export default function WorkoutHistory({
-  workoutHistory,
+  entries,
   setHistory,
   workoutDays,
   workoutExercises,
   exercises
-}: WorkoutHistoryData) {
+}: WorkoutHistoryProps) {
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     null
   );
 
-  const completed = workoutHistory
-    .filter((s) => s.status === 'COMPLETED')
-    .sort((a, b) => b.start_time.localeCompare(a.start_time));
+  const completedCount = entries.filter(
+    ({ session }) => session.status === 'COMPLETED'
+  ).length;
 
   if (selectedSessionId) {
-    const session = completed.find((s) => s.id === selectedSessionId);
-    if (session) {
+    const entry = entries.find(
+      ({ session }) => session.id === selectedSessionId
+    );
+    if (entry) {
       return (
         <WorkoutDetail
-          session={session}
+          entry={entry}
           setHistory={setHistory}
           workoutDays={workoutDays}
           workoutExercises={workoutExercises}
@@ -54,36 +64,32 @@ export default function WorkoutHistory({
           Lịch sử tập luyện
         </h1>
         <p className="text-sm text-[var(--color-text-muted)]">
-          {completed.length} buổi tập đã hoàn thành
+          {completedCount} buổi tập đã hoàn thành
         </p>
       </header>
 
       {/* Empty state */}
-      {completed.length === 0 && (
+      {entries.length === 0 && (
         <Card className="flex flex-col items-center justify-center py-20 text-center">
           <div className="w-16 h-16 rounded-full bg-[var(--color-card-bg)] border border-[var(--color-border)] flex items-center justify-center mb-6">
             <Dumbbell className="w-7 h-7 text-[var(--color-text-muted)]" />
           </div>
           <h3 className="text-xl font-bold mb-2">Chưa Có Lịch Sử</h3>
           <p className="text-sm text-[var(--color-text-muted)] max-w-xs">
-            Hoàn thành buổi tập đầu tiên của bạn để bắt đầu xây dựng kho dữ liệu
-            cá nhân.
+            Ghi một hiệp hoàn thành để buổi tập xuất hiện tại đây.
           </p>
         </Card>
       )}
 
       {/* Session list */}
-      {completed.length > 0 && (
+      {entries.length > 0 && (
         <div className="space-y-4">
-          {completed.map((session) => {
+          {entries.map(({ session, completedSets, dateKey, totalVolume }) => {
             const day = workoutDays.find(
               (d) => d.id === session.workout_day_id
             );
-            const sessionSets = setHistory.filter(
-              (s) => s.session_id === session.id && s.status === 'COMPLETED'
-            );
             const exerciseIds = new Set(
-              sessionSets
+              completedSets
                 .map((s) => {
                   const we = workoutExercises.find(
                     (we) => we.id === s.workout_exercise_id
@@ -97,7 +103,7 @@ export default function WorkoutHistory({
               session.end_time
             );
             const prCount = derivePRsInSession(
-              sessionSets,
+              completedSets,
               setHistory,
               workoutExercises
             ).size;
@@ -118,9 +124,17 @@ export default function WorkoutHistory({
                       <h3 className="font-bold text-base leading-tight">
                         {session.workout_day_name ?? day?.name ?? 'Buổi Tập'}
                       </h3>
-                      <p className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest mt-0.5">
-                        {formatVietnamDate(session.start_time)}
-                      </p>
+                      <time
+                        dateTime={dateKey}
+                        className="mt-0.5 block text-xs uppercase tracking-widest text-[var(--color-text-muted)]"
+                      >
+                        {formatVietnamDate(dateKey)}
+                      </time>
+                      {session.status !== 'COMPLETED' && (
+                        <span className="mt-2 inline-block rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold">
+                          Chưa hoàn thành
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 text-[var(--color-text-muted)] group-hover:text-[var(--color-primary)] transition-colors">
@@ -136,7 +150,7 @@ export default function WorkoutHistory({
                       <TrendingUp className="w-3 h-3" /> Khối Lượng
                     </div>
                     <div className="text-lg font-bold">
-                      {session.total_volume.toLocaleString()}{' '}
+                      {totalVolume.toLocaleString()}{' '}
                       <span className="text-xs text-[var(--color-text-muted)] font-normal">
                         kg
                       </span>
@@ -147,10 +161,16 @@ export default function WorkoutHistory({
                       <Timer className="w-3 h-3" /> Thời Gian
                     </div>
                     <div className="text-lg font-bold">
-                      {minutes}{' '}
-                      <span className="text-xs text-[var(--color-text-muted)] font-normal">
-                        phút
-                      </span>
+                      {session.end_time ? (
+                        <>
+                          {minutes}{' '}
+                          <span className="text-xs text-[var(--color-text-muted)] font-normal">
+                            phút
+                          </span>
+                        </>
+                      ) : (
+                        '—'
+                      )}
                     </div>
                   </div>
                   <div className="flex flex-col gap-1">
