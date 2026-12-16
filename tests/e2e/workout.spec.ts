@@ -272,6 +272,108 @@ test('chỉ đóng buổi tập rỗng khi xác nhận và bỏ qua URL tổng k
   expect(api.current()?.data.setHistory).toHaveLength(6);
 });
 
+test.describe('lịch sử buổi dở theo giờ thiết bị', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  test('đổi trạng thái đúng ngày bắt đầu sau khi tải lại và tập qua nửa đêm', async ({
+    page,
+    context
+  }) => {
+    const initial = workoutFixture();
+    initial.data.workoutHistory = [];
+    initial.data.setHistory = [];
+    initial.data.workoutExercises[0]!.planned_sets = 2;
+    const api = await mockTracker(context, { initial });
+    const startTime = new Date('2026-12-10T07:55:00.000Z');
+    const endTime = new Date('2026-12-10T08:10:00.000Z');
+    await page.clock.setFixedTime(startTime);
+
+    await page.goto('/workout');
+    await page.getByRole('button', { name: /Push/ }).click();
+    await expect
+      .poll(() => api.current()?.data.activeSession?.start_time)
+      .toBe(startTime.toISOString());
+    const sessionId = api.current()!.data.activeSession!.id;
+    const nav = page.getByRole('navigation', { name: 'Điều hướng phụ' });
+    const historyLink = nav.getByRole('link', { name: 'Lịch Sử' });
+    const historyRows = page.getByRole('button', { name: /Xem Chi Tiết/ });
+    await historyLink.click();
+    await expect(
+      page.getByRole('heading', { name: 'Lịch sử tập luyện' })
+    ).toBeVisible();
+    await expect(historyRows).toHaveCount(0);
+
+    await nav.getByRole('link', { name: 'Tập Luyện' }).click();
+    await page
+      .getByRole('spinbutton', { name: 'Khối lượng (kg) cho hiệp 1' })
+      .fill('40');
+    await page
+      .getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true })
+      .click();
+    await expect
+      .poll(() => api.current()?.data.activeSets[0]?.status)
+      .toBe('COMPLETED');
+    await historyLink.click();
+    await expect(historyRows).toHaveCount(1);
+
+    await page.clock.setFixedTime(endTime);
+    await page.reload();
+    await expect(historyRows).toHaveCount(1);
+    await expect(historyRows).toContainText('Chưa hoàn thành');
+    await expect(historyRows).toContainText('400 kg');
+    await expect(historyRows.locator('time')).toHaveAttribute(
+      'datetime',
+      '2026-12-09'
+    );
+    await expect(historyRows.locator('time')).toContainText('09');
+    await historyRows.click();
+    await expect(
+      page.getByRole('heading', { name: 'Push', exact: true })
+    ).toBeVisible();
+    await expect(page.locator('main time')).toHaveAttribute(
+      'datetime',
+      '2026-12-09'
+    );
+    const recordedSets = page.getByRole('row').filter({ hasText: /Hiệp \d/ });
+    await expect(recordedSets).toHaveCount(1);
+    await expect(recordedSets).toContainText('40');
+
+    await page.getByRole('link', { name: 'Tiếp tục buổi tập' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Bỏ hoàn thành hiệp 1' })
+    ).toBeVisible();
+    expect(api.current()?.data.activeSession).toMatchObject({
+      id: sessionId,
+      start_time: startTime.toISOString()
+    });
+    await page.getByRole('button', { name: 'Kết Thúc Tập' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Kết thúc', exact: true })
+      .click();
+    await expect(page).toHaveURL('/workout?summary=' + sessionId);
+    await expect
+      .poll(() => api.current()?.data.workoutHistory)
+      .toMatchObject([
+        {
+          id: sessionId,
+          start_time: startTime.toISOString(),
+          end_time: endTime.toISOString(),
+          status: 'COMPLETED'
+        }
+      ]);
+    await page.getByRole('button', { name: 'Xem Lịch Sử' }).click();
+    await page.reload();
+    await expect(historyRows).toHaveCount(1);
+    await expect(historyRows.locator('time')).toHaveAttribute(
+      'datetime',
+      '2026-12-09'
+    );
+    await expect(historyRows).not.toContainText('Chưa hoàn thành');
+    await expect(page.getByText('1 buổi tập đã hoàn thành')).toBeVisible();
+  });
+});
+
 test('nút tăng tạ giữ số thập phân và lịch sử đúng mức', async ({
   page,
   context
