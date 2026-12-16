@@ -251,6 +251,18 @@ describe('backup validation', () => {
     useTrackerStore.setState(useTrackerStore.getInitialState(), true);
   });
 
+  it('exports an unnamed editor with a valid backup name', () => {
+    const state = useTrackerStore.getState();
+    const payload = createBackupPayload(state);
+
+    expect(state.user.name).toBe('');
+    expect(payload.data.user.name).toBe('Người tập');
+    expect(parse(payload)).toMatchObject({
+      success: true,
+      data: { user: { name: 'Người tập', target_calories: 0 } }
+    });
+  });
+
   it('round-trips current persisted data including foods and history without actions', () => {
     const payload = workoutFixture();
     const result = parse(payload);

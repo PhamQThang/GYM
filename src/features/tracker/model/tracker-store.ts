@@ -24,17 +24,15 @@ import {
 } from './seed';
 import { toLocalDateKey } from './analytics';
 
-const MOCK_USER: User = {
+export const EMPTY_USER: User = {
   id: 'u-1',
-  name: 'Quang Nguyen',
-  height: 175,
-  current_weight: 65.0,
-  target_weight: 70.0,
-  goal_type: 'Maintenance',
-  target_calories: 3000,
-  target_protein: 200,
-  target_carbs: 350,
-  target_fat: 85,
+  name: '',
+  current_weight: 0,
+  target_weight: 0,
+  target_calories: 0,
+  target_protein: 0,
+  target_carbs: 0,
+  target_fat: 0,
   weight_unit: 'kg',
   energy_unit: 'kcal',
   soundEnabled: true
@@ -96,7 +94,7 @@ function pickPersistedData(candidate: unknown): Partial<PersistedAppData> {
 
 export const useTrackerStore = create<TrackerEditorState>()(
   (set, get, store) => ({
-    user: MOCK_USER,
+    user: EMPTY_USER,
     ...createWorkoutSlice(set, get, store),
     ...createNutritionSlice(set, get, store),
     ...createWeightSlice(set, get, store),

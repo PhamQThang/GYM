@@ -4,6 +4,7 @@ import {
   assignTrackerOwner,
   compactBackupPayload,
   createBackupPayload,
+  FALLBACK_TRACKER_NAME,
   validateImportPayload
 } from '../model/data-management';
 import {
@@ -11,7 +12,7 @@ import {
   SEED_FOODS,
   SEED_MEAL_TEMPLATES
 } from '../model/seed';
-import type { PersistedAppData } from '../model/tracker-store';
+import { EMPTY_USER, type PersistedAppData } from '../model/tracker-store';
 import { emptyNutritionPlan } from '../../nutrition/model/meal-planning';
 
 type Api = SupabaseClient<Database>;
@@ -25,17 +26,9 @@ export function createEmptyPersonalTracker(
 ): PersistedAppData {
   return {
     user: {
+      ...EMPTY_USER,
       id: owner,
-      name: name.trim() || 'Người tập',
-      current_weight: 0,
-      target_weight: 0,
-      target_calories: 0,
-      target_protein: 0,
-      target_carbs: 0,
-      target_fat: 0,
-      weight_unit: 'kg',
-      energy_unit: 'kcal',
-      soundEnabled: true
+      name: name.trim() || FALLBACK_TRACKER_NAME
     },
     exercises: EXERCISE_CATALOG,
     programs: [],

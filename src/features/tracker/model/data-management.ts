@@ -27,12 +27,16 @@ import {
 
 // Constants
 const APP_IDENTIFIER = 'PULSE';
+export const FALLBACK_TRACKER_NAME = 'Người tập';
 
 /** Deliberately select data fields even when the caller passes the whole store. */
 export function createBackupPayload(state: PersistedAppData) {
   const data = Object.fromEntries(
     PERSISTED_DATA_KEYS.map((key) => [key, state[key]])
   ) as PersistedAppData;
+  if (data.user?.name === '') {
+    data.user = { ...data.user, name: FALLBACK_TRACKER_NAME };
+  }
   const plan = state.nutritionPlan;
   const needsV2 =
     plan.setup ||

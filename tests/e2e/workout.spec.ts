@@ -321,6 +321,50 @@ test('chỉ hiệp dự kiến mới có thể dùng lại số buổi trước'
   ).toHaveValue('40');
 });
 
+test('đọc được tên các nút biểu tượng và đổi thứ tự bài tập bằng bàn phím', async ({
+  page,
+  context
+}) => {
+  const initial = workoutFixture();
+  const exercise = initial.data.exercises[0]!;
+  exercise.is_custom = true;
+  initial.data.workoutExercises.push({
+    ...initial.data.workoutExercises[0]!,
+    id: 'test-second-slot',
+    exercise_id: fallbackId,
+    fallback_exercise_id: undefined,
+    order_index: 1
+  });
+  const api = await mockTracker(context, { initial });
+  await page.goto('/workout/program');
+
+  const moveUp = page.getByRole('button', { name: `Đưa ${exercise.name} lên` });
+  const moveDown = page.getByRole('button', {
+    name: `Đưa ${exercise.name} xuống`
+  });
+  await expect(moveUp).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: `Xóa ${exercise.name} khỏi ngày tập` })
+  ).toBeVisible();
+  await moveDown.press('Enter');
+  await expect(moveUp).toBeEnabled();
+  await expect
+    .poll(
+      () =>
+        api.current()?.data.workoutExercises.find((slot) => slot.id === slotId)
+          ?.order_index
+    )
+    .toBe(1);
+
+  await page.getByRole('link', { name: 'Thư Viện', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Tìm kiếm bài tập' })
+    .fill(exercise.name);
+  await expect(
+    page.getByRole('button', { name: `Xóa ${exercise.name} khỏi thư viện` })
+  ).toBeVisible();
+});
+
 test('sao chép một ngày sang giáo án khác rồi chỉnh bản sao', async ({
   page,
   context
