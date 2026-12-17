@@ -636,6 +636,42 @@ test('cập nhật lịch sử từ Supabase khi đang sửa tạ', async ({
   await expect(page.getByText('50 kg · tốt nhất 11 rep')).toBeVisible();
 });
 
+test('đếm hiệp đang tập cùng lịch sử trong tuần theo bài thực tế', async ({
+  page,
+  context
+}) => {
+  const initial = workoutFixture();
+  initial.data.exercises.find((ex) => ex.id === fallbackId)!.primary_muscle =
+    'Vai';
+  const api = await mockTracker(context, { initial });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/workout');
+  await page.getByRole('button', { name: /Push/ }).click();
+  await page.getByRole('button', { name: /Máy bận/ }).click();
+  await page
+    .getByRole('button', { name: 'Hoàn thành hiệp 1', exact: true })
+    .click();
+  await expect
+    .poll(() => api.current()?.data.activeSets[0]?.status)
+    .toBe('COMPLETED');
+  await page.goto('/progress');
+  const region = page.getByRole('region', { name: 'Số hiệp theo nhóm cơ' });
+  await expect(region.getByText('Tổng cộng 3 hiệp')).toBeVisible();
+  await expect(
+    region
+      .locator('div')
+      .filter({ has: page.getByText('Vai', { exact: true }) })
+      .last()
+  ).toContainText('2 hiệp');
+  await expect(region.getByText('Ngực', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(region.getByText('Tổng cộng 3 hiệp')).toBeVisible();
+  await region.getByRole('button', { name: 'Tuần trước' }).click();
+  await expect(region.getByText('Tổng cộng 4 hiệp')).toBeVisible();
+  await region.getByRole('button', { name: 'Tuần trước' }).click();
+  await expect(region.getByText('Tuần này chưa ghi hiệp nào.')).toBeVisible();
+});
+
 test('hiện đủ các hiệp lần tập trước khi bắt đầu, đổi bài và tải lại', async ({
   page,
   context

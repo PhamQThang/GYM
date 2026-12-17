@@ -24,6 +24,7 @@ import {
   ReferenceLine
 } from 'recharts';
 import {
+  calculateWeeklyMuscleSets,
   calculateWeeklyVolume,
   calculatePersonalRecords,
   formatVietnamShortDate,
@@ -35,10 +36,14 @@ import { WeightModal } from './WeightModal';
 import type {
   MealItem,
   WeightLog,
+  WorkoutSession,
+  WorkoutSet,
   WorkoutHistoryData
 } from '../../tracker/model/types';
 
 type ProgressProps = Omit<WorkoutHistoryData, 'workoutDays'> & {
+  activeSession: WorkoutSession | null;
+  activeSets: WorkoutSet[];
   user: {
     current_weight: number | null;
     target_weight: number | null;
@@ -59,6 +64,8 @@ export default function Progress({
   weightLogs,
   startWeight = weightLogs[0]?.weight ?? null,
   mealItems,
+  activeSession,
+  activeSets,
   workoutHistory,
   setHistory,
   workoutExercises,
@@ -68,6 +75,21 @@ export default function Progress({
   cloudWeightRange
 }: ProgressProps) {
   const [showWeightModal, setShowWeightModal] = useState(false);
+
+  const [weekOffset, setWeekOffset] = useState(0);
+  const weekDate = new Date();
+  weekDate.setDate(weekDate.getDate() + weekOffset * 7);
+  const muscleSets = calculateWeeklyMuscleSets(
+    {
+      workoutHistory,
+      setHistory,
+      activeSession,
+      activeSets,
+      workoutExercises,
+      exercises
+    },
+    weekDate
+  );
 
   const weightDelta =
     user.target_weight !== null && user.current_weight !== null
@@ -313,6 +335,59 @@ export default function Progress({
             </div>
           )}
         </div>
+      </Card>
+
+      <Card>
+        <section aria-label="Số hiệp theo nhóm cơ">
+          <h3 className="text-lg font-bold">Số hiệp theo nhóm cơ</h3>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Tính theo cơ chính, gồm cả hiệp đã hoàn thành trong buổi đang tập.
+          </p>
+          <div className="my-3 flex items-center justify-between gap-2 text-sm font-semibold">
+            <button
+              type="button"
+              aria-label="Tuần trước"
+              className="size-11 rounded-xl border border-[var(--color-border)]"
+              onClick={() => setWeekOffset((n) => n - 1)}
+            >
+              ←
+            </button>
+            <span>{muscleSets.label}</span>
+            <button
+              type="button"
+              aria-label="Tuần sau"
+              disabled={weekOffset === 0}
+              className="size-11 rounded-xl border border-[var(--color-border)] disabled:opacity-40"
+              onClick={() => setWeekOffset((n) => n + 1)}
+            >
+              →
+            </button>
+          </div>
+          {muscleSets.total === 0 ? (
+            <p className="text-sm text-[var(--color-text-muted)]">
+              Tuần này chưa ghi hiệp nào.
+            </p>
+          ) : (
+            <>
+              <p className="mb-2 font-semibold">
+                Tổng cộng {muscleSets.total} hiệp
+              </p>
+              <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {muscleSets.groups.map(({ label, count }) => (
+                  <div
+                    key={label}
+                    className="flex justify-between gap-2 rounded-xl bg-[var(--color-app-bg)] px-3 py-2 text-sm"
+                  >
+                    <dt>{label}</dt>
+                    <dd className="font-bold text-[var(--color-primary)]">
+                      {count} hiệp
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+        </section>
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

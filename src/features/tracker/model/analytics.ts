@@ -5,6 +5,7 @@
  */
 
 import {
+  WorkoutHistoryData,
   WorkoutSession,
   WorkoutSet,
   WorkoutExercise,
@@ -17,6 +18,10 @@ import {
   loggedMacros,
   type MacroKey
 } from '../../nutrition/model/macro-values';
+
+import { getWorkoutHistoryEntries } from '../../history/model/workout-history';
+import { getWorkoutSetExerciseId } from '../../workout/model/workout-plans';
+import { groupExercisesByMuscle } from '../../workout/model/exercise-groups';
 
 export function getTrackerDisplayUser(user: User) {
   return {
@@ -157,6 +162,50 @@ function isoWeekKey(date: Date): string {
   return `${d.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
 }
 
+export function calculateWeeklyMuscleSets(
+  data: Omit<WorkoutHistoryData, 'workoutDays'> & {
+    activeSession: WorkoutSession | null;
+    activeSets: WorkoutSet[];
+  },
+  date: Date
+) {
+  const week = isoWeekKey(date);
+  const slots = new Map(
+    data.workoutExercises.map((slot) => [slot.id, slot.exercise_id])
+  );
+  const exercises = new Map(data.exercises.map((ex) => [ex.id, ex]));
+  const seen = new Set<string>();
+  const muscles: { name: string; primary_muscle: string }[] = [];
+  for (const { session, completedSets, dateKey } of getWorkoutHistoryEntries(
+    data
+  )) {
+    if (isoWeekKey(new Date(dateKey + 'T12:00:00')) !== week) continue;
+    for (const set of completedSets) {
+      if (seen.has(set.id)) continue;
+      seen.add(set.id);
+      const id = getWorkoutSetExerciseId(
+        set,
+        session,
+        slots.get(set.workout_exercise_id)
+      );
+      const exercise = id ? exercises.get(id) : undefined;
+      // Archived exercises still count, even when hidden from the picker.
+      muscles.push({
+        name: exercise?.name ?? '',
+        primary_muscle: exercise?.primary_muscle ?? ''
+      });
+    }
+  }
+  return {
+    label: formatWeekRange(date),
+    total: seen.size,
+    groups: groupExercisesByMuscle(muscles).map(({ label, exercises }) => ({
+      label,
+      count: exercises.length
+    }))
+  };
+}
+
 /** Returns monday–sunday date range label in Vietnamese short format */
 function weekRangeLabel(weekKey: string, sessions: WorkoutSession[]): string {
   const sessionsInWeek = sessions.filter((s) => {
@@ -166,7 +215,10 @@ function weekRangeLabel(weekKey: string, sessions: WorkoutSession[]): string {
   const sampleSession = sessionsInWeek[0];
   if (!sampleSession) return weekKey;
 
-  const sampleDate = new Date(sampleSession.start_time);
+  return formatWeekRange(new Date(sampleSession.start_time));
+}
+
+function formatWeekRange(sampleDate: Date) {
   const day = sampleDate.getDay();
   const diffToMonday = sampleDate.getDate() - day + (day === 0 ? -6 : 1);
   const monday = new Date(sampleDate);

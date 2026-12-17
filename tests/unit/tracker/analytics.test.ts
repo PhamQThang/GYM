@@ -4,6 +4,7 @@ import {
   calculateWorkoutStreak,
   calculateNutritionHistory,
   calculateWeeklyVolume,
+  calculateWeeklyMuscleSets,
   calculatePersonalRecords,
   calculateWeeklyWeightDelta,
   e1RM
@@ -274,6 +275,56 @@ describe('analytics.ts', () => {
       weight,
       reps,
       status: 'COMPLETED'
+    });
+
+    it('counts completed sets once by actual muscle across the local Sunday boundary', () => {
+      const sunday = { ...s1, start_time: '2025-12-28T23:59:59' };
+      const monday = {
+        ...s2,
+        start_time: '2025-12-29T00:00:00',
+        exercise_substitutions: { 'we-1': 'row' }
+      };
+      const duplicate = mkSet('s2', 0, 8);
+      const data = {
+        workoutHistory: [sunday, monday],
+        setHistory: [
+          mkSet('s1', 30, 8),
+          duplicate,
+          duplicate,
+          { ...mkSet('s2', 20, 10), exercise_id: 'press' }
+        ],
+        activeSession: {
+          ...s3,
+          status: 'IN_PROGRESS' as const,
+          start_time: '2026-01-04T23:59:00'
+        },
+        activeSets: [
+          mkSet('s3', 30, 5),
+          { ...mkSet('s3', 0, 0), status: 'SKIPPED' as const }
+        ],
+        workoutExercises: [{ id: 'we-1', exercise_id: 'press' }],
+        exercises: [
+          {
+            id: 'press',
+            name: 'Bench',
+            primary_muscle: 'Chest',
+            is_active: false
+          },
+          { id: 'row', name: 'Row', primary_muscle: 'Lưng' }
+        ]
+      };
+      expect(
+        calculateWeeklyMuscleSets(data, new Date('2026-01-01T12:00')).groups
+      ).toEqual([
+        { label: 'Ngực', count: 2 },
+        { label: 'Lưng', count: 1 }
+      ]);
+      expect(
+        calculateWeeklyMuscleSets(data, new Date('2026-01-05T00:00')).groups
+      ).toEqual([]);
+      expect(
+        calculateWeeklyMuscleSets(data, new Date('2025-12-28T23:59')).groups
+      ).toEqual([{ label: 'Ngực', count: 1 }]);
     });
 
     it('groups entries according to ISO week boundaries', () => {
