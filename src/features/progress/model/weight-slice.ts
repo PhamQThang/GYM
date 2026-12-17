@@ -6,7 +6,7 @@ import type { WeightLog } from '../../tracker/model/types';
 
 export interface WeightState {
   weightLogs: WeightLog[];
-  logWeight: (weight: number) => void;
+  logWeight: (weight: number, dateKey?: string) => void;
 }
 
 export const createWeightSlice: StateCreator<
@@ -17,9 +17,15 @@ export const createWeightSlice: StateCreator<
 > = (set) => ({
   weightLogs: SEED_WEIGHT_LOGS,
 
-  logWeight: (weight) =>
+  logWeight: (weight, dateKey = toLocalDateKey(new Date())) =>
     set((state) => {
-      const dateKey = toLocalDateKey(new Date());
+      const measured = new Date(dateKey + 'T00:00:00Z');
+      if (
+        !Number.isFinite(measured.getTime()) ||
+        measured.toISOString().slice(0, 10) !== dateKey ||
+        dateKey > toLocalDateKey(new Date())
+      )
+        return state;
       const newLogs = [...state.weightLogs];
       const existingIdx = newLogs.findIndex((wl) => wl.date === dateKey);
 
@@ -44,7 +50,7 @@ export const createWeightSlice: StateCreator<
 
       return {
         weightLogs: newLogs,
-        user: { ...state.user, current_weight: weight }
+        user: { ...state.user, current_weight: newLogs.at(-1)!.weight }
       };
     })
 });

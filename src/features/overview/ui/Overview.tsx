@@ -61,7 +61,7 @@ type OverviewProps = {
     loggedCals: number;
   }[];
   consumedMealCount?: number;
-  onLogWeight?: (weight: number, submissionId: string) => void | Promise<void>;
+  onLogWeight?: (weight: number, dateKey: string) => void | Promise<void>;
   cloudWeightRange?: boolean;
   onOpenNutrition?: () => void;
   nutritionActionLabel?: string;

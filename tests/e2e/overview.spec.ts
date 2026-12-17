@@ -611,6 +611,47 @@ test('đăng xuất từ cuối trang cài đặt thay vì từ đầu trang', a
   await expect(page.getByText('Đã đăng xuất.', { exact: true })).toBeVisible();
 });
 
+test('nhập bù từ Tổng quan rồi sửa cùng ngày ở Tiến độ và giữ cân mới nhất', async ({
+  context,
+  page
+}) => {
+  const initial = overviewFixture('weekly');
+  initial.data.user.current_weight = 76.4;
+  initial.data.weightLogs = [
+    { id: 'recent', date: '2026-12-09', user_id: owner, weight: 76.4 }
+  ];
+  const api = await mockTracker(context, { initial });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/');
+  for (const [button, weight] of [
+    ['Ghi Nhận Cân Nặng', 77],
+    ['Ghi Cân Nặng', 78]
+  ] as const) {
+    await page.getByRole('button', { name: button, exact: true }).click();
+    const date = page.getByLabel('Ngày cân');
+    await expect(date).toHaveValue('2026-12-09');
+    await expect(date).toHaveAttribute('max', '2026-12-09');
+    await date.fill('2026-12-07');
+    await page.getByLabel('Cân nặng theo kg').fill(String(weight));
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await expect
+      .poll(() =>
+        api.current()?.data.weightLogs.map((log) => [log.date, log.weight])
+      )
+      .toEqual([
+        ['2026-12-07', weight],
+        ['2026-12-09', 76.4]
+      ]);
+    if (weight === 77) await page.goto('/progress');
+    else await page.reload();
+    await expect(page.getByText('76.4', { exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByText(weight.toFixed(1), { exact: true }).first()
+    ).toBeVisible();
+    await expect(page.locator('.recharts-line-curve').first()).toBeVisible();
+  }
+});
+
 test('hiện toast sau khi máy chủ xác nhận lần ghi cân nặng', async ({
   context,
   page
