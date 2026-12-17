@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { toLocalDateKey } from '../../tracker/model/analytics';
 
 export function WeightModal({
   onClose,
@@ -7,30 +8,31 @@ export function WeightModal({
   max
 }: {
   onClose: () => void;
-  onSave: (weight: number, submissionId: string) => void | Promise<void>;
+  onSave: (weight: number, dateKey: string) => void | Promise<void>;
   min?: number;
   max?: number;
 }) {
   const [val, setVal] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const submission = useRef<{ weight: number; id: string }>(null);
+  const today = toLocalDateKey(new Date());
+  const [dateKey, setDateKey] = useState(today);
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const parsed = Number(val);
     if (
       busy ||
+      !dateKey ||
+      dateKey > today ||
       !Number.isFinite(parsed) ||
       parsed < min ||
       (max !== undefined && parsed > max)
     )
       return;
-    if (submission.current?.weight !== parsed)
-      submission.current = { weight: parsed, id: crypto.randomUUID?.() ?? '' };
     setBusy(true);
     setFailed(false);
     try {
-      await onSave(parsed, submission.current.id);
+      await onSave(parsed, dateKey);
       onClose();
     } catch {
       setFailed(true);
@@ -53,13 +55,25 @@ export function WeightModal({
           Ghi Nhận Cân Nặng
         </h3>
         <p className="text-xs text-[var(--color-text-muted)] mb-6">
-          Nhập cân nặng hiện tại của bạn (kg)
+          Nếu ngày này đã có số cân, lần lưu mới sẽ cập nhật số cũ.
         </p>
         <form
           onSubmit={(event) => void handleSubmit(event)}
           className="flex flex-col gap-4"
           aria-busy={busy}
         >
+          <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
+            Ngày cân
+            <input
+              type="date"
+              required
+              disabled={busy}
+              max={today}
+              value={dateKey}
+              onChange={(event) => setDateKey(event.target.value)}
+              className="min-h-11 w-full min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-app-bg)] px-3"
+            />
+          </label>
           <input
             type="number"
             step="0.1"

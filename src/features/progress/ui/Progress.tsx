@@ -54,7 +54,7 @@ type ProgressProps = Omit<WorkoutHistoryData, 'workoutDays'> & {
   weightLogs: WeightLog[];
   startWeight?: number | null;
   mealItems: MealItem[];
-  onLogWeight?: (weight: number, submissionId: string) => void | Promise<void>;
+  onLogWeight?: (weight: number, dateKey: string) => void | Promise<void>;
   cloudWeightRange?: boolean;
   onExport?: () => void;
 };
