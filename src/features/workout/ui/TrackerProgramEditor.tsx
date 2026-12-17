@@ -99,8 +99,10 @@ export default function TrackerProgramEditor() {
           setShowStarter(false);
           setProgramForm({ mode: 'create', name: '' });
         }}
-        onUse={(preferences, startNow) => {
-          const created = createStarterProgram(preferences);
+        onUse={(plan, startNow) => {
+          if (startNow && useTrackerStore.getState().activeSession)
+            return false;
+          const created = createStarterProgram(plan);
           if (!created) return false;
           setView({ programId: created.programId });
           setAddingDay(false);

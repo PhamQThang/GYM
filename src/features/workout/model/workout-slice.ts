@@ -21,10 +21,7 @@ import type {
 import { getProgressionSuggestion } from './workout-progression';
 import { findLastSessionSets } from './workout-rep-history';
 import { getPlannedSetCounts } from './workout-adherence';
-import {
-  suggestStarterPlan,
-  type StarterPlanPreferences
-} from './starter-plan';
+import { getStarterPlanIssue, type StarterPlan } from './starter-plan';
 import { isValidSetInput, isValidWorkoutPlan } from './workout-validation';
 import {
   getActiveWorkoutProgram,
@@ -103,7 +100,7 @@ export interface WorkoutState {
 
   createWorkoutProgram: (name: string, sourceId?: string) => string | undefined;
   createStarterProgram: (
-    preferences: StarterPlanPreferences
+    plan: StarterPlan
   ) => { programId: string; firstDayId: string } | undefined;
   renameWorkoutProgram: (programId: string, name: string) => void;
   selectWorkoutProgram: (programId: string) => void;
@@ -604,10 +601,9 @@ export const createWorkoutSlice: StateCreator<
       )
     })),
 
-  createStarterProgram: (preferences) => {
+  createStarterProgram: (plan) => {
     const state = get();
-    const plan = suggestStarterPlan(preferences, state.exercises);
-    if (!plan) return;
+    if (getStarterPlanIssue(plan, state.exercises)) return;
 
     const programId = 'prog-' + crypto.randomUUID();
     const program: WorkoutProgram = {
@@ -639,10 +635,13 @@ export const createWorkoutSlice: StateCreator<
     if (!firstDay) return;
     const slots: WorkoutExercise[] = days.flatMap((day, dayIndex) =>
       (plan.days[dayIndex]?.exercises ?? []).map((exercise, order_index) => ({
-        ...plan.prescription,
+        planned_sets: exercise.planned_sets,
+        rep_range_min: exercise.rep_range_min,
+        rep_range_max: exercise.rep_range_max,
+        rest_seconds: exercise.rest_seconds,
         id: 'we-' + crypto.randomUUID(),
         workout_day_id: day.id,
-        exercise_id: exercise.id,
+        exercise_id: exercise.exercise_id,
         order_index,
         notes: '',
         is_active: true,

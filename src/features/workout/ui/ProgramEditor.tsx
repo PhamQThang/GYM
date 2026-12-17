@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Plus,
   Settings2,
@@ -56,6 +56,7 @@ export default function ProgramEditor({
   exercises,
   actions,
   renderDayControls,
+  renderExercise,
   initialExpandedDayId
 }: {
   program?: Pick<WorkoutProgram, 'id' | 'name' | 'phase'>;
@@ -67,6 +68,7 @@ export default function ProgramEditor({
   exercises: ExerciseEntry[];
   actions?: ProgramActions;
   renderDayControls?: (dayId: string) => ReactNode;
+  renderExercise?: (dayIndex: number, slotIndex: number) => ReactNode;
   initialExpandedDayId?: string;
 }) {
   const pDays = workoutDays.filter(
@@ -154,7 +156,9 @@ export default function ProgramEditor({
     );
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300 pb-20">
+    <div
+      className={`animate-in fade-in duration-300 ${renderExercise ? 'space-y-5' : 'space-y-6 pb-20'}`}
+    >
       <div className="flex justify-between items-center bg-[var(--color-panel-bg)] border border-[var(--color-border)] p-6 rounded-2xl">
         <div>
           <h2 className="text-2xl font-bold text-text-main">{program.name}</h2>
@@ -195,23 +199,24 @@ export default function ProgramEditor({
                 }
                 aria-expanded={isExpanded}
                 onClick={() => setExpandedDay(isExpanded ? null : day.id)}
-                className="w-full flex items-center justify-between p-6 bg-[var(--color-card-bg)] hover:bg-[var(--color-card-hover)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] focus-visible:-outline-offset-2 transition-colors"
+                className="w-full flex items-center justify-between p-4 sm:p-6 bg-[var(--color-card-bg)] hover:bg-[var(--color-card-hover)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] focus-visible:-outline-offset-2 transition-colors"
               >
                 <div className="flex items-center gap-4">
-                  <span className="w-8 h-8 rounded-lg bg-[var(--color-app-bg)] border border-[var(--color-border)] flex items-center justify-center font-bold text-sm text-[var(--color-text-muted)]">
+                  <span className="w-8 h-8 shrink-0 rounded-lg bg-[var(--color-app-bg)] border border-[var(--color-border)] flex items-center justify-center font-bold text-sm text-[var(--color-text-muted)]">
                     {(idx + 1).toString().padStart(2, '0')}
                   </span>
                   <div className="text-left">
                     <h3 className="font-bold text-lg">{day.name}</h3>
-                    <div className="text-xs text-[var(--color-text-muted)] flex items-center gap-2">
+                    <div className="text-xs text-[var(--color-text-muted)] flex flex-wrap items-center gap-2">
                       <span>
                         Tiêu điểm:{' '}
                         <span className="text-[var(--color-primary)]">
                           {day.focus}
                         </span>
                       </span>
-                      <span>•</span>
-                      <span>{dayExercises.length} bài tập</span>
+                      <span className="whitespace-nowrap">
+                        • {dayExercises.length} bài tập
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -223,9 +228,16 @@ export default function ProgramEditor({
               </button>
 
               {isExpanded && (
-                <div className="p-6 border-t border-[var(--color-border)] bg-[var(--color-panel-bg)] space-y-3">
+                <div className="p-3 sm:p-6 border-t border-[var(--color-border)] bg-[var(--color-panel-bg)] space-y-3">
                   {renderDayControls?.(day.id)}
                   {dayExercises.map((we, index) => {
+                    if (renderExercise) {
+                      return (
+                        <Fragment key={we.id}>
+                          {renderExercise(idx, index)}
+                        </Fragment>
+                      );
+                    }
                     const ex = exercises.find((e) => e.id === we.exercise_id);
                     if (!ex) return null;
 

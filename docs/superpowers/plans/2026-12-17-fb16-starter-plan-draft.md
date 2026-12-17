@@ -47,21 +47,28 @@ Tập luyện → Lịch trình → Gợi ý giáo án → chọn 2–5 buổi, 
 
 ### 1. Bộ mẫu và lựa chọn tương đương
 
-- [ ] Mở rộng `tests/unit/workout/starter-plan.test.ts`. Với 4 tần suất × 3 mục tiêu × 3 loại dụng cụ, kiểm tra tên, thứ tự, không trùng, bài hợp lệ và mức hiệp/lần khác nhau trong buổi. Thử danh mục trống, ẩn bài đầu, không còn bài thay thế, ngoại lệ thiếu nhãn dụng cụ.
-- [ ] Chạy `npm test -- starter-plan` và xác nhận thất bại ở hành vi mới.
-- [ ] Trong `src/features/workout/model/starter-plan.ts`, giữ `suggestStarterPlan(preferences, catalog): StarterPlan | null`. Lưu lựa chọn ban đầu và mỗi vị trí gồm động tác, bài, hiệp, số lần tối thiểu/tối đa và thời gian nghỉ. Nhóm bài chính, bổ trợ, thân giữa có mức riêng theo mục tiêu. Dùng mẫu toàn thân cho 2–3 buổi và trên/dưới cho 4–5 buổi. Không ép bài kéo dùng xà cho người không có dụng cụ. Dùng chung bộ lọc khi tạo, đổi và xác minh.
-- [ ] Chạy lại test mẫu, kiểm tra không có bài ngoài danh mục đã duyệt.
+- [x] Mở rộng `tests/unit/workout/starter-plan.test.ts`. Với 4 tần suất × 3 mục tiêu × 3 loại dụng cụ, kiểm tra tên, thứ tự, không trùng, bài hợp lệ và mức hiệp/lần khác nhau trong buổi. Thử danh mục trống, ẩn bài đầu, không còn bài thay thế, ngoại lệ thiếu nhãn dụng cụ.
+- [x] Chạy `npm test -- starter-plan` và xác nhận thất bại ở hành vi mới.
+- [x] Trong `src/features/workout/model/starter-plan.ts`, giữ `suggestStarterPlan(preferences, catalog): StarterPlan | null`. Lưu lựa chọn ban đầu và mỗi vị trí gồm động tác, bài, hiệp, số lần tối thiểu/tối đa và thời gian nghỉ. Nhóm bài chính, bổ trợ, thân giữa có mức riêng theo mục tiêu. Dùng mẫu toàn thân cho 2–3 buổi và trên/dưới cho 4–5 buổi. Không ép bài kéo dùng xà cho người không có dụng cụ. Dùng chung bộ lọc khi tạo, đổi và xác minh.
+- [x] Chạy lại test mẫu, kiểm tra không có bài ngoài danh mục đã duyệt.
 
 ### 2. Lưu đúng bản nháp
 
-- [ ] Trong cùng tệp test, đổi bài đầu, sửa thành 4 hiệp × 6–9, kiểm tra giáo án cũ, dữ liệu qua `createBackupPayload` và `validateImportPayload`, số hiệp thực khi bắt đầu. Thử sai số, bài trùng, sai dụng cụ và bài vừa bị ẩn. Kiểm tra store không đổi khi thất bại.
-- [ ] Chạy lại test để thấy lỗi trước khi đổi luồng ghi.
-- [ ] Trong `src/features/workout/model/workout-slice.ts`, đổi `createStarterProgram(plan: StarterPlan)` giữ kết quả `{programId, firstDayId} | undefined`. Kiểm tra toàn bộ bản nháp với danh mục hiện tại. Chỉ ghi trường đã có trong WorkoutExercise, sinh ID lưu mới và dùng một lần set. Không đưa dữ liệu tạm vào payload.
-- [ ] Chạy lại test, xác nhận bản sao lưu hợp lệ và buổi đang tập không bị thay.
+- [x] Trong cùng tệp test, đổi bài đầu, sửa thành 4 hiệp × 6–9, kiểm tra giáo án cũ, dữ liệu qua `createBackupPayload` và `validateImportPayload`, số hiệp thực khi bắt đầu. Thử sai số, bài trùng, sai dụng cụ và bài vừa bị ẩn. Kiểm tra store không đổi khi thất bại.
+- [x] Chạy lại test để thấy lỗi trước khi đổi luồng ghi.
+- [x] Trong `src/features/workout/model/workout-slice.ts`, đổi `createStarterProgram(plan: StarterPlan)` giữ kết quả `{programId, firstDayId} | undefined`. Kiểm tra toàn bộ bản nháp với danh mục hiện tại. Chỉ ghi trường đã có trong WorkoutExercise, sinh ID lưu mới và dùng một lần set. Không đưa dữ liệu tạm vào payload.
+- [x] Chạy lại test, xác nhận bản sao lưu hợp lệ và buổi đang tập không bị thay.
 
 ### 3. Chỉnh tại chỗ, kiểm tra từ giao diện
 
-- [ ] Thêm `tests/e2e/starter-plan.spec.ts` dùng mockTracker. Chạy `npm run test:e2e -- tests/e2e/starter-plan.spec.ts` trước khi làm UI. Xác nhận luồng mới chưa hoạt động.
-- [ ] Sửa `src/features/workout/ui/StarterPlanForm.tsx`, `TrackerProgramEditor.tsx`, `ProgramEditor.tsx` và thêm `StarterPlanEditor.tsx` cùng thư mục. Dùng lại khung từng ngày của trình chỉnh sửa. Đổi bài bằng lựa chọn có nhãn. Nháp lỗi chặn cả hai nút lưu và chỉ rõ vị trí. Chặn bấm lặp, bảo vệ phần đã sửa và xử lý buổi dở.
-- [ ] Trên màn cảm ứng giả lập, kiểm tra 3 buổi, sửa bài, sửa số, lỗi và sửa lại, không ghi trước khi lưu, tải lại, bắt đầu từ lịch và xác nhận số hiệp. Kiểm tra lưu và tập ngay, luồng thủ công và chiều rộng không tràn.
-- [ ] Chạy lại Playwright theo tệp và rà giao diện. Chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`, Prettier trên tệp đã đổi và `git diff --check`. Chỉ commit tệp FB16 và xác nhận nhánh local, SHA, trạng thái Git.
+- [x] Thêm `tests/e2e/starter-plan.spec.ts` dùng mockTracker. Chạy `npm run test:e2e -- tests/e2e/starter-plan.spec.ts` trước khi làm UI. Xác nhận luồng mới chưa hoạt động.
+- [x] Sửa `src/features/workout/ui/StarterPlanForm.tsx`, `TrackerProgramEditor.tsx`, `ProgramEditor.tsx` và thêm `StarterPlanEditor.tsx` cùng thư mục. Dùng lại khung từng ngày của trình chỉnh sửa. Đổi bài bằng lựa chọn có nhãn. Nháp lỗi chặn cả hai nút lưu và chỉ rõ vị trí. Chặn bấm lặp, bảo vệ phần đã sửa và xử lý buổi dở.
+- [x] Trên màn cảm ứng giả lập, kiểm tra 3 buổi, sửa bài, sửa số, lỗi và sửa lại, không ghi trước khi lưu, tải lại, bắt đầu từ lịch và xác nhận số hiệp. Kiểm tra lưu và tập ngay, luồng thủ công và chiều rộng không tràn.
+- [x] Chạy lại Playwright theo tệp và rà giao diện. Chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`, Prettier trên tệp đã đổi và `git diff --check`. Chỉ commit tệp FB16 và xác nhận nhánh local, SHA, trạng thái Git.
+
+## Kết quả kiểm tra tại máy ngày 17/12/2026
+
+- Node 22.23.5. Lint, TypeScript, 317 kiểm thử đơn vị trong 27 tệp, build và 56 ca Playwright đều đạt. Đã kiểm tra định dạng các tệp FB16.
+- Mẫu được kiểm tra với cả 36 tổ hợp. Đổi bài sang Plie Dumbbell Squat, đặt 4 hiệp × 6–9 lần, lưu, tải lại rồi bắt đầu buổi đầu cho đúng 4 hiệp. Bài có lịch sử giữ gợi ý tạ và số lần của lần tập trước, tách riêng với dải mục tiêu mới.
+- Đã thử cả lưu và tập ngay, nhấn lặp, từ chối bỏ nháp, thiếu bài phù hợp, mất kết nối và thử lại, cùng luồng tự tạo. Các ca dùng Chromium và API giả lập ở máy. Chưa thử trên điện thoại vật lý hoặc Supabase thật.
+- Khi đang tập, ứng dụng hiện có ưu tiên màn buổi dở. Kiểm tra ở store cho thấy lưu giáo án không thay thế buổi dở. Bản nháp chưa lưu chỉ có trong màn tạo. Nhánh chỉ lưu tại máy.
