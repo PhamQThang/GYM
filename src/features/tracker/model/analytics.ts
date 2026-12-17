@@ -633,6 +633,38 @@ export function calculateWeightMovingAverage(
   });
 }
 
+type WeightDateRange = { start: string; end: string };
+
+export function getWeightDateRange(
+  period: 7 | 15 | 'month',
+  today: string
+): WeightDateRange {
+  if (period !== 'month')
+    return { start: shiftDateKey(today, 1 - period), end: today };
+
+  // Day zero is the last day of the previous month, including leap years.
+  const date = new Date(today + 'T00:00:00Z');
+  const day = date.getUTCDate();
+  date.setUTCDate(0);
+  date.setUTCDate(Math.min(day, date.getUTCDate()));
+  return { start: date.toISOString().slice(0, 10), end: today };
+}
+
+export function filterWeightChart(
+  history: ReturnType<typeof calculateWeightMovingAverage>,
+  { start, end }: WeightDateRange
+) {
+  if (!start || !end)
+    return { points: [], error: 'Chọn đủ ngày bắt đầu và ngày kết thúc.' };
+  if (start > end)
+    return { points: [], error: 'Ngày bắt đầu không được sau ngày kết thúc.' };
+
+  return {
+    points: history.filter(({ date }) => date >= start && date <= end),
+    error: null
+  };
+}
+
 /** Duration in minutes between two ISO strings */
 export function durationMinutes(startIso: string, endIso?: string): number {
   if (!endIso) return 0;

@@ -628,7 +628,7 @@ test('nhập bù từ Tổng quan rồi sửa cùng ngày ở Tiến độ và g
     ['Ghi Cân Nặng', 78]
   ] as const) {
     await page.getByRole('button', { name: button, exact: true }).click();
-    const date = page.getByLabel('Ngày cân');
+    const date = page.getByLabel('Ngày cân', { exact: true });
     await expect(date).toHaveValue('2026-12-09');
     await expect(date).toHaveAttribute('max', '2026-12-09');
     await date.fill('2026-12-07');
@@ -650,6 +650,69 @@ test('nhập bù từ Tổng quan rồi sửa cùng ngày ở Tiến độ và g
     ).toBeVisible();
     await expect(page.locator('.recharts-line-curve').first()).toBeVisible();
   }
+});
+
+test('lọc biểu đồ theo ngày cân sau khi nhập bù và tải lại', async ({
+  context,
+  page
+}) => {
+  const initial = overviewFixture('weekly');
+  initial.data.user.current_weight = 76.4;
+  initial.data.weightLogs = [
+    { id: 'before', date: '2026-11-29', user_id: owner, weight: 80 },
+    { id: 'month', date: '2026-11-30', user_id: owner, weight: 79 },
+    { id: 'week', date: '2026-12-25', user_id: owner, weight: 77 },
+    { id: 'today', date: '2026-12-31', user_id: owner, weight: 76.4 }
+  ];
+  const api = await mockTracker(context, { initial });
+  await page.clock.setFixedTime(new Date('2026-12-30T18:30:00Z'));
+  await page.goto('/progress');
+  await page.getByRole('button', { name: 'Ghi Cân Nặng', exact: true }).click();
+  await page.getByLabel('Ngày cân', { exact: true }).fill('2026-12-17');
+  await page.getByLabel('Cân nặng theo kg').fill('78.6');
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect
+    .poll(
+      () =>
+        api.current()?.data.weightLogs.find((log) => log.date === '2026-12-17')
+          ?.weight
+    )
+    .toBe(78.6);
+  await page.reload();
+
+  const filters = page.getByRole('group', { name: 'Khoảng ngày cân' });
+  const ticks = page
+    .locator('.recharts-wrapper')
+    .filter({ has: page.locator('.recharts-line-curve') })
+    .locator('.recharts-cartesian-axis-tick-value');
+  await filters.getByRole('button', { name: '7 ngày' }).click();
+  await expect(ticks).toHaveText(['25 Th12', '31 Th12']);
+  await filters.getByRole('button', { name: '15 ngày' }).click();
+  await expect(ticks).toHaveText(['17 Th12', '25 Th12', '31 Th12']);
+  await filters.getByRole('button', { name: '1 tháng' }).click();
+  await expect(ticks).toHaveText(['30 Th11', '17 Th12', '25 Th12', '31 Th12']);
+
+  await filters.getByRole('button', { name: 'Tùy chọn' }).click();
+  const start = page.getByLabel('Từ ngày');
+  const end = page.getByLabel('Đến ngày');
+  await start.fill('2026-11-30');
+  await end.fill('2026-12-17');
+  await expect(ticks).toHaveText(['30 Th11', '17 Th12']);
+  await start.fill('2026-12-17');
+  await expect(
+    page.getByText('Cần tối thiểu 2 lần cân để hiển thị biểu đồ')
+  ).toBeVisible();
+  await expect(page.getByText(/78\.6 kg/)).toBeVisible();
+  await start.fill('2026-12-18');
+  await expect(page.getByRole('alert')).toContainText(
+    'Ngày bắt đầu không được sau ngày kết thúc.'
+  );
+  await end.fill('2026-12-24');
+  await expect(
+    page.getByText('Chưa có lần cân nào trong khoảng này.')
+  ).toBeVisible();
+  await expect(page.locator('.recharts-line-curve')).toHaveCount(0);
+  await expect(page.getByText('76.4', { exact: true }).first()).toBeVisible();
 });
 
 test('hiện toast sau khi máy chủ xác nhận lần ghi cân nặng', async ({

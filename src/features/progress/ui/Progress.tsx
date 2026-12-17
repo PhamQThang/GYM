@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Download,
   Plus,
@@ -29,7 +29,10 @@ import {
   calculatePersonalRecords,
   formatVietnamShortDate,
   calculateNutritionHistory,
-  calculateWeightMovingAverage
+  calculateWeightMovingAverage,
+  filterWeightChart,
+  getWeightDateRange,
+  toLocalDateKey
 } from '../../tracker/model/analytics';
 import { WeightModal } from './WeightModal';
 
@@ -40,6 +43,13 @@ import type {
   WorkoutSet,
   WorkoutHistoryData
 } from '../../tracker/model/types';
+
+const weightPeriods = [
+  [7, '7 ngày'],
+  [15, '15 ngày'],
+  ['month', '1 tháng'],
+  ['custom', 'Tùy chọn']
+] as const;
 
 type ProgressProps = Omit<WorkoutHistoryData, 'workoutDays'> & {
   activeSession: WorkoutSession | null;
@@ -105,8 +115,19 @@ export default function Progress({
       ? (weightChange / startingWeight) * 100
       : 0;
 
-  // ── Weight Moving Average (real data) ──
-  const weightDataWithMA = calculateWeightMovingAverage(weightLogs);
+  const today = toLocalDateKey(new Date());
+  const [period, setPeriod] = useState<(typeof weightPeriods)[number][0]>(7);
+  const [customRange, setCustomRange] = useState(() =>
+    getWeightDateRange(7, today)
+  );
+  const weightHistory = useMemo(
+    () => calculateWeightMovingAverage(weightLogs),
+    [weightLogs]
+  );
+  const { points, error } = filterWeightChart(
+    weightHistory,
+    period === 'custom' ? customRange : getWeightDateRange(period, today)
+  );
 
   // ── Weekly Volume (real data from completed sessions + sets) ──
   const weeklyVolumes = calculateWeeklyVolume(workoutHistory, setHistory);
@@ -173,19 +194,19 @@ export default function Progress({
       </header>
 
       {/* Weight Chart */}
-      <Card className="h-96 flex flex-col">
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-6">
+      <Card className="min-w-0 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[var(--color-primary)]"></span>
               <h3 className="text-xl font-bold">Biểu Đồ Phát Triển Cân Nặng</h3>
             </div>
             <p className="text-xs text-[var(--color-text-muted)] mt-1">
-              Cân trọng lượng cơ thể hàng ngày & trung bình 7 ngày
+              Cân nặng từng ngày và trung bình 7 ngày
             </p>
           </div>
 
-          <div className="flex gap-6 lg:gap-12">
+          <div className="flex justify-between gap-2 sm:gap-6 lg:gap-12">
             {startingWeight !== null && (
               <div>
                 <div className="text-xs text-[var(--color-text-muted)] uppercase tracking-widest font-semibold mb-1">
@@ -242,12 +263,80 @@ export default function Progress({
           </div>
         </div>
 
-        <div className="flex-1 relative min-h-0">
-          {weightLogs.length < 2 ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-[var(--color-text-muted)]">
-              <div className="text-sm font-semibold">
-                Cần tối thiểu 2 lần cân để hiển thị biểu đồ
-              </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Khoảng ngày cân"
+            className="grid w-full grid-cols-4 gap-1 rounded-xl bg-[var(--color-app-bg)] p-1 sm:w-auto"
+          >
+            {weightPeriods.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={period === value}
+                onClick={() => setPeriod(value)}
+                className="min-h-11 rounded-lg text-xs font-semibold text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-card-hover)] aria-pressed:bg-[var(--color-primary)] aria-pressed:text-on-primary sm:px-4 sm:text-sm"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {points.length >= 2 && (
+            <span
+              role="status"
+              className="text-xs font-medium text-[var(--color-text-muted)]"
+            >
+              {points.length} lần cân
+            </span>
+          )}
+        </div>
+        {period === 'custom' && (
+          <div className="grid max-w-md gap-3 min-[410px]:grid-cols-2">
+            {(['start', 'end'] as const).map((key) => (
+              <label
+                key={key}
+                className="flex min-w-0 flex-col gap-1 text-sm font-semibold"
+              >
+                {key === 'start' ? 'Từ ngày' : 'Đến ngày'}
+                <input
+                  type="date"
+                  required
+                  value={customRange[key]}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'weight-range-error' : undefined}
+                  onChange={(event) =>
+                    setCustomRange({
+                      ...customRange,
+                      [key]: event.target.value
+                    })
+                  }
+                  className="min-h-11 w-full min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-app-bg)] px-3"
+                />
+              </label>
+            ))}
+          </div>
+        )}
+
+        <div className="relative h-56">
+          {error ? (
+            <p
+              id="weight-range-error"
+              role="alert"
+              className="text-sm font-semibold text-[var(--color-chart-fat)]"
+            >
+              {error}
+            </p>
+          ) : points.length < 2 ? (
+            <div
+              role="status"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center text-sm text-[var(--color-text-muted)]"
+            >
+              <p className="font-semibold text-text-main">
+                {points[0]
+                  ? `${formatVietnamShortDate(points[0].date)} · ${points[0].weight.toFixed(1)} kg`
+                  : 'Chưa có lần cân nào trong khoảng này.'}
+              </p>
+              <p>Cần tối thiểu 2 lần cân để hiển thị biểu đồ</p>
               {onLogWeight && (
                 <button
                   onClick={handleLogWeight}
@@ -260,11 +349,12 @@ export default function Progress({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
-                data={weightDataWithMA}
+                data={points}
                 margin={{ top: 20, right: 20, left: 0, bottom: 0 }}
               >
                 <XAxis
                   dataKey="date"
+                  interval="preserveStartEnd"
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={formatVietnamShortDate}
@@ -287,7 +377,7 @@ export default function Progress({
                     borderRadius: '8px',
                     fontSize: '12px'
                   }}
-                  itemStyle={{ color: 'white' }}
+                  itemStyle={{ color: 'var(--color-text-main)' }}
                 />
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -329,7 +419,7 @@ export default function Progress({
               </LineChart>
             </ResponsiveContainer>
           )}
-          {weightLogs.length >= 2 && user.target_weight !== null && (
+          {points.length >= 2 && user.target_weight !== null && (
             <div className="absolute top-2 left-4 text-xs text-chart-carb font-bold uppercase tracking-widest">
               GIỚI HẠN MỤC TIÊU: {user.target_weight.toFixed(1)} KG
             </div>

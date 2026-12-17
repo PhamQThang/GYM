@@ -7,6 +7,9 @@ import {
   calculateWeeklyMuscleSets,
   calculatePersonalRecords,
   calculateWeeklyWeightDelta,
+  calculateWeightMovingAverage,
+  filterWeightChart,
+  getWeightDateRange,
   e1RM
 } from '@/src/features/tracker/model/analytics';
 import type {
@@ -25,6 +28,64 @@ describe('analytics.ts', () => {
         { id: '2', user_id: 'learner', date: '2026-11-26', weight: 83.4 }
       ])
     ).toBe(-0.8);
+  });
+
+  describe('weight chart ranges', () => {
+    it.each([
+      [7, '2026-01-03', '2025-12-28'],
+      [15, '2026-01-03', '2025-12-20'],
+      ['month', '2026-03-31', '2026-02-28'],
+      ['month', '2024-03-30', '2024-02-29'],
+      ['month', '2026-01-12', '2025-12-12']
+    ] as const)('includes today for %s ending %s', (period, today, start) => {
+      expect(getWeightDateRange(period, today)).toEqual({ start, end: today });
+    });
+
+    const history = calculateWeightMovingAverage([
+      { id: 'old', user_id: 'u', date: '2026-02-28', weight: 90 },
+      { id: 'before', user_id: 'u', date: '2026-03-01', weight: 80 },
+      { id: 'last', user_id: 'u', date: '2026-03-08', weight: 74 },
+      { id: 'later', user_id: 'u', date: '2026-03-09', weight: 72 },
+      { id: 'backfill', user_id: 'u', date: '2026-03-07', weight: 76 }
+    ]);
+
+    it('includes both endpoints and keeps the prior six days in the backfilled MA7', () => {
+      const chart = filterWeightChart(history, {
+        start: '2026-03-07',
+        end: '2026-03-08'
+      });
+      expect(chart.points).toMatchObject([
+        { id: 'backfill', ma7: 78 },
+        { id: 'last', ma7: 75 }
+      ]);
+    });
+
+    it('keeps a measurement when both dates are the same', () => {
+      const chart = filterWeightChart(history, {
+        start: '2026-03-07',
+        end: '2026-03-07'
+      });
+      expect(chart.points).toMatchObject([{ id: 'backfill' }]);
+    });
+
+    it('distinguishes an empty interval from an invalid interval', () => {
+      expect(
+        filterWeightChart(history, {
+          start: '2026-03-02',
+          end: '2026-03-06'
+        })
+      ).toEqual({ points: [], error: null });
+    });
+
+    it.each([
+      ['2026-03-08', '2026-03-07'],
+      ['', '2026-03-08'],
+      ['2026-03-07', '']
+    ])('rejects an inverted or incomplete interval %s to %s', (start, end) => {
+      const chart = filterWeightChart(history, { start, end });
+      expect(chart.error).toBeTruthy();
+      expect(chart.points).toEqual([]);
+    });
   });
 
   describe('toLocalDateKey', () => {
