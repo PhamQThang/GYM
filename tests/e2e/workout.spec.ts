@@ -1086,3 +1086,56 @@ for (const width of [320, 1280]) {
     }
   );
 }
+
+test.describe('lọc thư viện bằng bàn phím và cảm ứng', () => {
+  test.use({ hasTouch: true });
+  test('chọn nhóm cơ và bỏ lọc mà vẫn giữ từ khóa', async ({
+    page,
+    context
+  }) => {
+    const initial = workoutFixture();
+    initial.data.exercises.push(
+      {
+        ...initial.data.exercises[0]!,
+        id: 'test-press',
+        name: 'Aster đẩy ngực',
+        primary_muscle: 'Ngực'
+      },
+      {
+        ...initial.data.exercises[1]!,
+        id: 'test-row',
+        name: 'Aster kéo lưng',
+        primary_muscle: 'Lưng'
+      }
+    );
+    await mockTracker(context, { initial });
+    await page.goto('/workout/library');
+    const search = page.getByRole('textbox', { name: 'Tìm kiếm bài tập' });
+    await search.fill('Aster');
+    const filter = page.getByRole('combobox', { name: 'Nhóm cơ' });
+    const chest = page.getByRole('heading', { name: 'Aster đẩy ngực' });
+    const back = page.getByRole('heading', { name: 'Aster kéo lưng' });
+    await expect(page.getByText('Nhóm cơ', { exact: true })).toBeVisible();
+    await search.press('Tab');
+    await expect(filter).toBeFocused();
+    await expect(filter).toHaveCSS('outline-style', 'solid');
+    await filter.press('Home');
+    await filter.press('ArrowDown');
+    await expect(filter).toHaveValue('chest');
+    await expect(chest).toBeVisible();
+    await expect(back).toBeHidden();
+    await page.getByRole('button', { name: 'Chuyển sang giao diện tối' }).tap();
+    await expect(filter).toHaveCSS('background-color', 'rgb(44, 42, 39)');
+    await filter.tap();
+    await expect(filter).toBeFocused();
+    // Close Chromium's native popup before Playwright changes the selection.
+    await page.keyboard.press('Escape');
+    await filter.selectOption({ label: 'Lưng' });
+    await expect(back).toBeVisible();
+    await expect(chest).toBeHidden();
+    await filter.selectOption({ label: 'Tất cả nhóm cơ' });
+    await expect(search).toHaveValue('Aster');
+    await expect(chest).toBeVisible();
+    await expect(back).toBeVisible();
+  });
+});

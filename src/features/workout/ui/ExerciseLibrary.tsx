@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Search, Plus, Dumbbell, Trash2 } from 'lucide-react';
 import { Card } from '../../../shared/ui/Card';
+import { Select } from '../../../shared/ui/Select';
 import { Exercise } from '../../tracker/model/types';
 import {
   groupExercisesByMuscle,
@@ -59,14 +60,13 @@ export default function ExerciseLibrary({
             className="w-full bg-[var(--color-panel-bg)] border border-[var(--color-border)] rounded-xl pl-10 pr-4 py-2.5 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] transition-colors"
           />
         </div>
-        <select
-          aria-label="Nhóm cơ"
+        <Select
+          label="Nhóm cơ"
           value={selectedGroup}
           onChange={(event) => {
             setSelectedGroup(event.target.value as MuscleGroupId | '');
             setVisibleCount(PAGE_SIZE);
           }}
-          className="rounded-xl border border-[var(--color-border)] bg-[var(--color-panel-bg)] px-3 py-2.5 text-sm"
         >
           <option value="">Tất cả nhóm cơ</option>
           {groups.map((entry) => (
@@ -74,7 +74,7 @@ export default function ExerciseLibrary({
               {entry.label}
             </option>
           ))}
-        </select>
+        </Select>
         {onAdd && (
           <button
             onClick={() => setShowAddModal(true)}
