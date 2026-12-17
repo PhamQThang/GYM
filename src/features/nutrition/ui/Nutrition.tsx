@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronRight, Droplets } from 'lucide-react';
+import { CalendarDays, ChevronRight } from 'lucide-react';
 import { formatVietnamShortDate } from '../../tracker/model/analytics';
 import {
   compareScheduledMeals,
@@ -15,6 +15,7 @@ import {
 import { createPersonalMealPrep } from '../model/meal-prep';
 import type { Meal, MealItem, User } from '../../tracker/model/types';
 import MealCard from './MealCard';
+import { WaterLog } from './WaterLog';
 import MealEditor, { type EditMeal } from './MealEditor';
 import MealTemplateEditor from './MealTemplateEditor';
 import {
@@ -504,40 +505,7 @@ export default function Nutrition({
         </details>
       )}
 
-      <section
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] p-4"
-        aria-label="Nhật ký nước"
-      >
-        <div className="flex items-center gap-2">
-          <Droplets size={18} aria-hidden />
-          <div>
-            <h2 className="font-semibold">Nước đã uống</h2>
-            <p className={'text-sm ' + muted}>
-              {numberLabel(water)} / 4.000 ml
-            </p>
-            <progress
-              aria-label="Tiến độ uống nước"
-              max={4000}
-              value={Math.min(water, 4000)}
-              className="h-2 w-full max-w-48 accent-blue-400"
-            />
-          </div>
-        </div>
-        {canLog && (
-          <div className="flex gap-2">
-            {[250, 500].map((ml) => (
-              <button
-                key={ml}
-                type="button"
-                className={buttonStyle}
-                onClick={() => addWater(ml)}
-              >
-                +{ml} ml
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
+      <WaterLog water={water} addWater={canLog ? addWater : undefined} />
     </div>
   );
 }

@@ -70,6 +70,7 @@ type OverviewProps = {
   workoutEmptyTitle?: string;
   workoutCompletedToday?: boolean;
   workoutDetails?: { label: string; value: string }[];
+  waterLog?: ReactNode;
   trackerSummary?: ReactNode;
 };
 
@@ -96,6 +97,7 @@ export default function Overview({
   workoutDetails,
   nutritionActionLabel,
   cloudWeightRange,
+  waterLog,
   trackerSummary
 }: OverviewProps) {
   const [showWeightModal, setShowWeightModal] = useState(false);
@@ -259,6 +261,8 @@ export default function Overview({
           )}
         </div>
       </section>
+
+      {waterLog}
 
       {/* Grid 1: Key Metrics */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

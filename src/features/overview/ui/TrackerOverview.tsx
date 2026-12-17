@@ -17,6 +17,7 @@ import {
   previewWorkoutMove
 } from '../../workout/model/workout-schedule';
 import { ROUTES } from '../../../shared/routing/navigation';
+import { WaterLog } from '../../nutrition/ui/WaterLog';
 import Overview from './Overview';
 import WorkoutScheduleCard from './WorkoutScheduleCard';
 import WeeklySummaryCard from './WeeklySummaryCard';
@@ -27,6 +28,8 @@ export default function TrackerOverview({ today }: { today: string }) {
   const user = useTrackerStore((s) => s.user);
   const mealItems = useTrackerStore((s) => s.mealItems);
   const meals = useTrackerStore((s) => s.meals);
+  const water = useTrackerStore((s) => s.waterLogs[today] ?? 0);
+  const addWater = useTrackerStore((s) => s.addWater);
   const mealTemplates = useTrackerStore((s) => s.mealTemplates);
   const nutritionPlan = useTrackerStore((s) => s.nutritionPlan);
   const weightLogs = useTrackerStore((s) => s.weightLogs);
@@ -217,6 +220,12 @@ export default function TrackerOverview({ today }: { today: string }) {
       adherence={adherence}
       mealCalories={mealCalories}
       consumedMealCount={consumedMealCount}
+      waterLog={
+        <WaterLog
+          water={water}
+          addWater={(ml) => addWater(ml, toLocalDateKey(new Date()))}
+        />
+      }
       onLogWeight={logWeight}
       onOpenNutrition={() => navigate(ROUTES.nutrition)}
       nutritionActionLabel={

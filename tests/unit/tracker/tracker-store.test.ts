@@ -1090,6 +1090,19 @@ describe('useTrackerStore mutations', () => {
   });
 
   describe('Nutrition R-01: historical dates', () => {
+    it('keeps today separate after logging on a previous Vietnam date', () => {
+      useTrackerStore.setState({ waterLogs: {} });
+      const { addWater } = useTrackerStore.getState();
+      const today = toLocalDateKey(new Date('2026-12-08T17:30:00Z'));
+      addWater(500, '2026-12-08');
+      addWater(250, today);
+      addWater(500, today);
+      expect(useTrackerStore.getState().waterLogs).toEqual({
+        '2026-12-08': 500,
+        '2026-12-09': 750
+      });
+    });
+
     it('historical water logs properly', () => {
       // Use local date key for today just to be sure we are not conflicting
       useTrackerStore.setState({ waterLogs: {} });

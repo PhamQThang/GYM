@@ -791,3 +791,31 @@ test('xác nhận tạo tệp CSV cân nặng trong Tiến độ', async ({
     page.getByText('Đã tạo tệp lịch sử cân nặng.', { exact: true })
   ).toBeVisible();
 });
+
+test('cộng nước hôm nay từ Tổng quan và Dinh dưỡng sau khi xem ngày khác', async ({
+  page,
+  context
+}) => {
+  const initial = overviewFixture('weekly');
+  initial.data.waterLogs = { '2026-12-08': 500, '2026-12-09': 250 };
+  const api = await mockTracker(context, { initial });
+  await page.clock.setFixedTime(new Date('2026-12-08T17:30:00Z'));
+  await page.goto('/nutrition');
+  await page.getByLabel('Ngày dinh dưỡng').fill('2026-12-08');
+  const water = page.getByRole('region', { name: 'Nhật ký nước' });
+  const nav = page.getByRole('navigation', { name: 'Điều hướng phụ' });
+  await expect(water).toContainText('500 / 4.000 ml');
+  await nav.getByRole('link', { name: 'Tổng Quan' }).click();
+  await expect(water).toContainText('250 / 4.000 ml');
+  await water.getByRole('button', { name: '+500 ml' }).click();
+  await expect(water).toContainText('750 / 4.000 ml');
+  await nav.getByRole('link', { name: 'Dinh Dưỡng' }).click();
+  await expect(water).toContainText('750 / 4.000 ml');
+  await water.getByRole('button', { name: '+250 ml' }).click();
+  await expect
+    .poll(() => api.current()?.data.waterLogs)
+    .toEqual({ '2026-12-08': 500, '2026-12-09': 1000 });
+  await nav.getByRole('link', { name: 'Tổng Quan' }).click();
+  await page.reload();
+  await expect(water).toContainText('1.000 / 4.000 ml');
+});
