@@ -51,3 +51,16 @@ it('offers backfill for past meals and no log button for future meals', () => {
     )
   ).not.toContain('<button');
 });
+
+it('disables quick logging while a draft for this meal is open', () => {
+  const markup = renderToStaticMarkup(
+    <PendingMealCard
+      meal={meal}
+      lines={lines}
+      isPast={false}
+      canLog
+      onConfirm={undefined}
+    />
+  );
+  expect(markup).toMatch(/<button[^>]* disabled=""/);
+});

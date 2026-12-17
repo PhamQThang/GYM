@@ -25,7 +25,7 @@ type Props = {
   isPast: boolean;
   canLog: boolean;
   onEdit: (editor: EditMeal) => void;
-  onConfirm: (meal: Meal) => void;
+  onConfirm: ((meal: Meal) => void) | undefined;
   onClose: (meal: Meal, status: 'SKIPPED' | 'MISSING') => void;
   onRemove: (item: MealItem) => void;
 };
@@ -280,7 +280,11 @@ function ConfirmMealButton({
     <button
       type="button"
       className={primaryButton + ' col-span-2 w-full text-center sm:w-auto'}
-      onClick={() => onConfirm(meal)}
+      disabled={!onConfirm}
+      title={
+        onConfirm ? undefined : 'Lưu hoặc huỷ chỉnh sửa trước khi ghi bữa này.'
+      }
+      onClick={() => onConfirm?.(meal)}
     >
       {isPast ? 'Ghi bù theo kế hoạch' : 'Ăn đúng kế hoạch'}
     </button>

@@ -311,7 +311,26 @@ test('ghi bữa từ thẻ còn theo kế hoạch rồi tải lại trên điệ
   await expect(lunch).toContainText('12:30');
   await expect(lunch).toContainText('Cơm trắng');
   await expect(lunch).toContainText('500 g');
-  await lunch.getByRole('button', { name: /Ăn đúng kế hoạch/ }).click();
+  const confirm = lunch.getByRole('button', { name: /Ăn đúng kế hoạch/ });
+  const detail = mealCard(page, 'Bữa trưa');
+  for (const action of ['Sửa lượng ăn', 'Dời hoặc chia']) {
+    await detail.getByRole('button', { name: action }).click();
+    const grams = page
+      .getByRole('textbox', { name: /Số gam Cơm trắng/ })
+      .first();
+    await grams.fill('120');
+    await expect(confirm).toBeDisabled();
+    await expect(
+      detail.getByRole('button', { name: 'Ăn đúng kế hoạch' })
+    ).toBeDisabled();
+    await expect(
+      pending.getByRole('button', { name: 'Ăn đúng kế hoạch' }).first()
+    ).toBeEnabled();
+    await expect(grams).toHaveValue('120');
+    await page.getByRole('button', { name: 'Huỷ', exact: true }).click();
+    await expect(confirm).toBeEnabled();
+  }
+  await confirm.click();
   await expect.poll(() => api.current()?.data.mealItems.length).toBe(5);
   await page.reload();
   await expect(mealCard(page, 'Bữa trưa')).toContainText('Đã ghi');

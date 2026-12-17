@@ -292,7 +292,9 @@ export default function Nutrition({
                   lines={lines}
                   isPast={past}
                   canLog={canLog}
-                  onConfirm={recordMeal}
+                  onConfirm={
+                    editor?.meal.id === meal.id ? undefined : recordMeal
+                  }
                 />
               ))}
             </ul>
@@ -418,7 +420,7 @@ export default function Nutrition({
             isPast={past}
             canLog={canLog}
             onEdit={changeMealEditor}
-            onConfirm={recordMeal}
+            onConfirm={editor?.meal.id === meal.id ? undefined : recordMeal}
             onClose={closeMeal}
             onRemove={removeItem}
           />
