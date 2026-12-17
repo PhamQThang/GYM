@@ -4,7 +4,67 @@ import type {
   WorkoutSession,
   WorkoutSet
 } from '@/src/features/tracker/model/types';
-import { getBestRepsByWeight } from '@/src/features/workout/model/workout-rep-history';
+import {
+  findLastSessionSets,
+  formatSetPerformance,
+  getBestRepsByWeight
+} from '@/src/features/workout/model/workout-rep-history';
+
+it('shows each completed set in order for the actual exercise, including repeated loads and zero', () => {
+  const slot = SEED_WORKOUT_EXERCISES[0]!;
+  const session: WorkoutSession = {
+    id: 'original',
+    user_id: 'owner',
+    workout_day_id: slot.workout_day_id,
+    start_time: '2026-12-01T05:00:00Z',
+    status: 'COMPLETED',
+    total_volume: 0
+  };
+  const replacement = {
+    ...session,
+    id: 'substituted',
+    start_time: '2026-12-02T05:00:00Z',
+    exercise_substitutions: { [slot.id]: 'replacement' }
+  };
+  const first: WorkoutSet = {
+    id: 'first',
+    session_id: session.id,
+    workout_exercise_id: slot.id,
+    set_number: 1,
+    weight: 20,
+    reps: 5,
+    status: 'COMPLETED'
+  };
+  const sets: WorkoutSet[] = [
+    { ...first, id: 'third', set_number: 3, weight: 18, reps: 8 },
+    { ...first, id: 'bodyweight', session_id: replacement.id, weight: 0 },
+    first,
+    { ...first, id: 'second', set_number: 2, weight: 18, reps: 6 },
+    { ...first, id: 'skipped', set_number: 4, status: 'SKIPPED' }
+  ];
+  const previous = (exerciseId: string) =>
+    findLastSessionSets(
+      exerciseId,
+      'owner',
+      [session, replacement],
+      sets,
+      [slot],
+      slot.id
+    );
+
+  expect(previous('untrained')).toEqual([]);
+  expect(previous(slot.exercise_id).map((set) => set.set_number)).toEqual([
+    1, 2, 3
+  ]);
+  expect(previous(slot.exercise_id).map(formatSetPerformance)).toEqual([
+    '20 kg × 5',
+    '18 kg × 6',
+    '18 kg × 8'
+  ]);
+  expect(previous('replacement').map(formatSetPerformance)).toEqual([
+    '0 kg × 5'
+  ]);
+});
 
 it('looks up the highest repetitions at the exact load, for the actual exercise and owner', () => {
   const slot = SEED_WORKOUT_EXERCISES[0]!;

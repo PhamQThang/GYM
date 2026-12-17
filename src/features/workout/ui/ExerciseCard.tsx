@@ -9,6 +9,7 @@ import { getWorkoutFallbackExercise } from '../model/workout-plans';
 import { getProgressionSuggestion } from '../model/workout-progression';
 import {
   findLastSessionSets,
+  formatSetPerformance,
   getBestRepsByWeight
 } from '../model/workout-rep-history';
 
@@ -154,6 +155,20 @@ export default function ExerciseCard({
           )}
         </div>
       </div>
+
+      {lastSessionSets.length > 0 && (
+        <p className="mb-3 text-sm font-medium leading-6 tabular-nums">
+          <span className="mr-2 block text-xs font-semibold text-[var(--color-text-muted)] sm:inline">
+            Lần tập trước
+          </span>
+          {lastSessionSets.map((set, index) => (
+            <span key={set.id} className="inline-block whitespace-pre">
+              {index > 0 && ' · '}
+              {formatSetPerformance(set)}
+            </span>
+          ))}
+        </p>
+      )}
 
       {fallback && fallback.id !== exercise.id && (
         <button

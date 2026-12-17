@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useTrackerStore } from '../../tracker/model/tracker-store';
 import type { WorkoutSet } from '../../tracker/model/types';
+import { formatSetPerformance } from '../model/workout-rep-history';
 import { isValidSetInput } from '../model/workout-validation';
 
 interface SetRowProps {
@@ -54,8 +55,7 @@ const SetRow = React.memo(function SetRow({
   const [repsError, setRepsError] = React.useState('');
   const historyId = React.useId();
   const previousSummary =
-    prevPerf &&
-    `Trước ${prevPerf.weight.toLocaleString('vi-VN')} kg × ${prevPerf.reps} rep`;
+    prevPerf && `Trước ${formatSetPerformance(prevPerf)} rep`;
   const enteredWeight =
     localWeight === '' || weightError ? undefined : Number(localWeight);
   const bestReps =
