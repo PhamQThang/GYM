@@ -1,4 +1,6 @@
-import { Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { Pencil, Sparkles } from 'lucide-react';
+import StarterSwapPanel from './StarterSwapPanel';
 import { Select } from '../../../shared/ui/Select';
 import type { Exercise } from '../../tracker/model/types';
 import {
@@ -28,6 +30,13 @@ export default function StarterPlanEditor({
   issue: ReturnType<typeof getStarterPlanIssue>;
   onChange: (plan: StarterPlan) => void;
 }) {
+  // Any draft or catalog replacement unmounts the old request and its preview.
+  const [selection, setSelection] = useState<{
+    plan: StarterPlan;
+    catalog: Exercise[];
+    day: number;
+    slot: number;
+  }>();
   // Stable view keys keep the same editor open across swaps. Persisted IDs are assigned only on save.
   const days = plan.days.map((day, index) => ({
     ...day,
@@ -89,10 +98,19 @@ export default function StarterPlanEditor({
         const unavailable = !choices.some(
           (item) => item.id === slot.exercise_id
         );
+        const selected =
+          selection?.plan === plan &&
+          selection.catalog === catalog &&
+          selection.day === dayIndex &&
+          selection.slot === slotIndex;
         const invalid =
           issue?.dayIndex === dayIndex && issue.slotIndex === slotIndex;
         return (
           <details
+            onToggle={(event) => {
+              if (!event.currentTarget.open && selected)
+                setSelection(undefined);
+            }}
             className={`group rounded-xl border bg-app-bg ${invalid ? 'border-red-500' : 'border-border'}`}
           >
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline-2 focus-visible:outline-primary">
@@ -145,6 +163,39 @@ export default function StarterPlanEditor({
                   Chưa có bài tương đương với dụng cụ này.
                 </p>
               )}
+              {import.meta.env.VITE_WORKOUT_SWAP_ENABLED === 'true' &&
+                !issue &&
+                !unavailable &&
+                choices.length > 1 &&
+                (selected ? (
+                  <StarterSwapPanel
+                    plan={plan}
+                    catalog={catalog}
+                    day={dayIndex}
+                    slot={slotIndex}
+                    onClose={() => setSelection(undefined)}
+                    onApply={(next) => {
+                      setSelection(undefined);
+                      onChange(next);
+                    }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelection({
+                        plan,
+                        catalog,
+                        day: dayIndex,
+                        slot: slotIndex
+                      })
+                    }
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-2 py-2 text-sm font-semibold hover:bg-card-hover"
+                  >
+                    <Sparkles className="size-4" aria-hidden="true" /> Gợi ý đổi
+                    bài bằng AI
+                  </button>
+                ))}
               <fieldset className="grid min-w-0 grid-cols-3 gap-2">
                 <legend className="sr-only">Hiệp và số lần mỗi hiệp</legend>
                 {fields.map(({ key, label, max }) => (

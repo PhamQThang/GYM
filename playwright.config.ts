@@ -16,7 +16,8 @@ export default defineConfig({
     env: {
       VITE_SUPABASE_URL: 'https://nutrition-e2e.supabase.co',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_e2e_fixture',
-      VITE_SUPABASE_ANON_KEY: ''
+      VITE_SUPABASE_ANON_KEY: '',
+      VITE_WORKOUT_SWAP_ENABLED: 'true'
     }
   }
 });
