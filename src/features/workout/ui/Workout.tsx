@@ -14,7 +14,7 @@ export default function Workout({ children }: { children: ReactNode }) {
     <WorkoutPage>
       <nav
         aria-label="Menu tập luyện"
-        className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-panel-bg)] p-1 sm:w-fit"
+        className="grid w-full max-w-md grid-cols-3 gap-1 rounded-2xl border border-border panel-surface p-1 sm:gap-2 sm:p-1.5"
       >
         {WORKOUT_TABS.map(({ id, path, label }) => (
           <NavLink
@@ -22,10 +22,10 @@ export default function Workout({ children }: { children: ReactNode }) {
             to={path}
             end
             className={({ isActive }) =>
-              `rounded-lg border px-2 py-2.5 text-center text-sm font-semibold transition-colors sm:px-6 ${
+              `inline-flex min-h-11 min-w-0 items-center justify-center rounded-xl px-1 py-2 text-center text-sm font-semibold transition-colors focus-visible:outline-offset-1 sm:min-h-12 sm:px-3 ${
                 isActive
-                  ? 'border-[var(--color-primary)]/25 bg-[var(--color-primary)]/12 text-[var(--color-primary)]'
-                  : 'border-transparent text-[var(--color-text-muted)] hover:bg-[var(--color-card-bg)] hover:text-[var(--color-text-main)]'
+                  ? 'bg-primary text-on-primary underline decoration-2 underline-offset-4'
+                  : 'text-text-muted hover:bg-card-bg hover:text-text-main'
               }`
             }
           >

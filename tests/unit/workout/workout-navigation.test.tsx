@@ -15,6 +15,9 @@ it.each(WORKOUT_TABS)(
       </MemoryRouter>
     );
     expect(markup).toContain('Menu tập luyện');
+    expect(markup.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(markup.match(/min-h-11/g)).toHaveLength(WORKOUT_TABS.length);
+    expect(markup).toMatch(/aria-current="page"[^>]*\bunderline\b/);
     expect(markup).toMatch(
       new RegExp('aria-current="page"[^>]*>' + label + '</a>')
     );

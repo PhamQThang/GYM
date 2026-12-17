@@ -1033,3 +1033,56 @@ for (const width of [390, 320, 1280]) {
     await expect(page.getByText('8', { exact: true }).first()).toBeVisible();
   });
 }
+
+for (const width of [320, 1280]) {
+  test(
+    'ba tab tập luyện khớp URL và nút Quay lại ở ' + width + 'px',
+    async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockTracker(context, { initial: workoutFixture() });
+      const menu = page.getByRole('navigation', { name: 'Menu tập luyện' });
+      const current = menu.locator('a[aria-current="page"]');
+      const tabs = [
+        ['/workout', 'Bắt Đầu'],
+        ['/workout/program', 'Lịch Trình'],
+        ['/workout/library', 'Thư Viện']
+      ] as const;
+      for (const [url, label] of tabs) {
+        await page.goto(url);
+        await expect(current).toHaveText([label]);
+        await expect(current).toHaveCSS('text-decoration-line', 'underline');
+        const boxes = await menu.getByRole('link').evaluateAll((links) =>
+          links.map((link) => {
+            const { width, height, top } = link.getBoundingClientRect();
+            return {
+              width,
+              height,
+              top,
+              wrap: link.scrollWidth > link.clientWidth
+            };
+          })
+        );
+        expect(boxes).toHaveLength(3);
+        for (const box of boxes) {
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBe(boxes[0]!.height);
+          expect(Math.abs(box.width - boxes[0]!.width)).toBeLessThan(1);
+          expect(box.top).toBe(boxes[0]!.top);
+          expect(box.wrap).toBe(false);
+        }
+      }
+      await menu.getByRole('link', { name: 'Bắt Đầu' }).click();
+      await expect(page).toHaveURL('/workout');
+      await expect(current).toHaveText(['Bắt Đầu']);
+      await menu.getByRole('link', { name: 'Lịch Trình' }).click();
+      await expect(page).toHaveURL('/workout/program');
+      await expect(current).toHaveText(['Lịch Trình']);
+      await page.goBack();
+      await expect(page).toHaveURL('/workout');
+      await expect(current).toHaveText(['Bắt Đầu']);
+      await page.goBack();
+      await expect(page).toHaveURL('/workout/library');
+      await expect(current).toHaveText(['Thư Viện']);
+    }
+  );
+}
