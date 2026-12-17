@@ -10,7 +10,7 @@ export function WaterLog({
 }) {
   return (
     <section
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] panel-surface p-4"
       aria-label="Nhật ký nước"
     >
       <div className="flex items-center gap-2">

@@ -15,6 +15,7 @@ import {
   Database,
   LogOut
 } from 'lucide-react';
+import { ThemeSettings } from '../../../shared/ui/ThemeToggle';
 import { showToast } from '../../../shared/lib/toast';
 import { downloadTrackerBackup } from '../../tracker/ui/download-tracker-backup';
 import { type GoalType } from '../../tracker/model/types';
@@ -164,6 +165,10 @@ export default function Settings({ onSignOut }: { onSignOut?: () => void }) {
           Cá nhân hoá trải nghiệm và sao lưu dữ liệu tracker đã đồng bộ.
         </p>
       </header>
+
+      <Card>
+        <ThemeSettings />
+      </Card>
 
       {/* Profile Section */}
       <Card>

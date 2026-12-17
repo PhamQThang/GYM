@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ThemeToggle } from '@/src/shared/ui/ThemeToggle';
-import { getInitialTheme, setThemePreference } from '@/src/shared/lib/theme';
+import {
+  applyTheme,
+  getInitialTheme,
+  setThemePreference
+} from '@/src/shared/lib/theme';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -31,6 +35,34 @@ describe('theme preference', () => {
   ] as const)('uses light when saved preference is %s', (saved, dark) => {
     mockBrowserTheme(saved, dark);
     expect(getInitialTheme()).toBe('light');
+  });
+
+  it('follows a saved system preference only while it is selected', () => {
+    const dataset = { theme: 'light' };
+    const listeners = new Set<() => void>();
+    const media = {
+      matches: true,
+      addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+      removeEventListener: (_: string, fn: () => void) => listeners.delete(fn)
+    };
+    const setItem = vi.fn();
+    vi.stubGlobal('document', { documentElement: { dataset } });
+    vi.stubGlobal('window', {
+      localStorage: { getItem: () => 'system', setItem },
+      matchMedia: () => media
+    });
+    expect(getInitialTheme()).toBe('system');
+    applyTheme(getInitialTheme());
+    expect(dataset.theme).toBe('dark');
+    setThemePreference('system');
+    expect(setItem).toHaveBeenCalledWith('pulse-tracker-theme', 'system');
+    expect(listeners.size).toBe(1);
+    media.matches = false;
+    listeners.forEach((fn) => fn());
+    expect(dataset.theme).toBe('light');
+    setThemePreference('dark');
+    expect(listeners.size).toBe(0);
+    expect(dataset.theme).toBe('dark');
   });
 
   it('applies the selection even when browser storage is unavailable', () => {

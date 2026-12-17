@@ -98,7 +98,7 @@ export default function MealCard({
     <article
       id={mealCardId(meal.id)}
       tabIndex={-1}
-      className="scroll-mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] sm:p-5"
+      className="scroll-mt-4 rounded-xl border border-[var(--color-border)] panel-surface p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] sm:p-5"
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 [overflow-wrap:anywhere]">

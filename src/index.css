@@ -70,6 +70,10 @@ body {
   }
 }
 
+@utility panel-surface {
+  background-color: var(--color-panel-bg);
+}
+
 @utility intro-surface {
   background-color: var(--color-hero-bg);
 }

@@ -206,7 +206,7 @@ export default function Nutrition({
       )}
 
       {!data.nutritionPlan.setup && !editTemplate && (
-        <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
+        <section className="rounded-xl border border-[var(--color-border)] panel-surface p-4">
           <h2 className="font-semibold">Meal plan 3 bữa</h2>
           <p className={'my-2 text-sm ' + muted}>
             Cơm trắng chín, ức gà sống, trứng, rau và dầu. Khẩu phần lấy từ meal
@@ -275,7 +275,7 @@ export default function Nutrition({
       {(isPrepared || summary.pendingMeals.length > 0) && (
         <section
           aria-labelledby="pending-meals"
-          className="rounded-xl border border-[var(--color-primary)]/35 bg-[var(--color-card-bg)] p-3 sm:p-5"
+          className="rounded-xl border border-[var(--color-primary)]/35 panel-surface p-3 sm:p-5"
         >
           <h2 id="pending-meals" className="font-semibold">
             Còn theo kế hoạch
@@ -339,7 +339,7 @@ export default function Nutrition({
 
       <section
         aria-label="Tổng dinh dưỡng ngày"
-        className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3 sm:p-5"
+        className="rounded-xl border border-[var(--color-border)] panel-surface p-3 sm:p-5"
       >
         <h2 className="mb-2 font-semibold">Tổng trong ngày</h2>
         <table className="w-full table-fixed text-left text-xs tabular-nums sm:text-sm">

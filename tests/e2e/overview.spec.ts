@@ -819,3 +819,58 @@ test('cộng nước hôm nay từ Tổng quan và Dinh dưỡng sau khi xem ng�
   await page.reload();
   await expect(water).toContainText('1.000 / 4.000 ml');
 });
+
+for (const width of [390, 1280]) {
+  test(
+    'theo hệ thống và giữ màu thẻ nhất quán ở ' + width + 'px',
+    async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await mockTracker(context, { initial: overviewFixture('weekly') });
+      await page.goto('/settings');
+      const system = page.getByRole('radio', { name: 'Theo hệ thống' });
+      const root = page.locator('html');
+      await system.check();
+      await expect(root).toHaveAttribute('data-theme', 'dark');
+      await page.reload();
+      await expect(system).toBeChecked();
+      await page.emulateMedia({ colorScheme: 'light' });
+      await expect(root).toHaveAttribute('data-theme', 'light');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await expect(root).toHaveAttribute('data-theme', 'dark');
+      for (const path of ['/', '/progress', '/nutrition']) {
+        await page.goto(path);
+        const surface = page.locator('main .panel-surface').first();
+        await expect(surface).toHaveCSS('background-color', 'rgb(44, 42, 39)');
+        await expect(page.locator('body')).toHaveCSS(
+          'background-color',
+          'rgb(34, 33, 31)'
+        );
+        await page.emulateMedia({ colorScheme: 'light' });
+        await expect(surface).toHaveCSS(
+          'background-color',
+          'rgb(255, 253, 249)'
+        );
+        await expect(
+          page.getByRole('button', { name: 'Chuyển sang giao diện tối' })
+        ).toBeVisible();
+        await page.emulateMedia({ colorScheme: 'dark' });
+      }
+      await page.goto('/settings');
+      const light = page.getByRole('radio', { name: 'Sáng', exact: true });
+      await light.check();
+      await page.reload();
+      await expect(light).toBeChecked();
+      await expect(root).toHaveAttribute('data-theme', 'light');
+      await page
+        .getByRole('button', { name: 'Chuyển sang giao diện tối' })
+        .click();
+      await expect(
+        page.getByRole('radio', { name: 'Tối', exact: true })
+      ).toBeChecked();
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.reload();
+      await expect(root).toHaveAttribute('data-theme', 'dark');
+    }
+  );
+}
