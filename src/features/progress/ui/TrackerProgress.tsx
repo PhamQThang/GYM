@@ -9,6 +9,8 @@ export default function TrackerProgress() {
   const weightLogs = useTrackerStore((s) => s.weightLogs);
   const mealItems = useTrackerStore((s) => s.mealItems);
   const logWeight = useTrackerStore((s) => s.logWeight);
+  const activeSession = useTrackerStore((s) => s.activeSession);
+  const activeSets = useTrackerStore((s) => s.activeSets);
   const workoutHistory = useTrackerStore((s) => s.workoutHistory);
   const setHistory = useTrackerStore((s) => s.setHistory);
   const workoutExercises = useTrackerStore((s) => s.workoutExercises);
@@ -32,6 +34,8 @@ export default function TrackerProgress() {
       {...{
         weightLogs,
         mealItems,
+        activeSession,
+        activeSets,
         workoutHistory,
         setHistory,
         workoutExercises,
