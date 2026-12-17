@@ -636,6 +636,51 @@ test('cập nhật lịch sử từ Supabase khi đang sửa tạ', async ({
   await expect(page.getByText('50 kg · tốt nhất 11 rep')).toBeVisible();
 });
 
+test('hiện đủ các hiệp lần tập trước khi bắt đầu, đổi bài và tải lại', async ({
+  page,
+  context
+}) => {
+  const initial = workoutFixture();
+  const sets = initial.data.setHistory;
+  const first = sets.find((set) => set.session_id === 'history-8')!;
+  first.weight = 20;
+  first.reps = 5;
+  sets.push(
+    { ...first, id: 'third', set_number: 3, weight: 18, reps: 8 },
+    { ...first, id: 'second', set_number: 2, weight: 18, reps: 6 }
+  );
+  sets.find((set) => set.exercise_id === fallbackId)!.weight = 0;
+  const api = await mockTracker(context, { initial });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto('/workout');
+  await page.getByRole('button', { name: /Push/ }).click();
+
+  const previous = page.locator('p').filter({ hasText: 'Lần tập trước' });
+  const original = '20 kg × 5 · 18 kg × 6 · 18 kg × 8';
+  await expect(previous).toContainText(original);
+  await expect(
+    page.getByRole('spinbutton', { name: /Khối lượng/ })
+  ).toHaveCount(1);
+  await page.getByRole('spinbutton', { name: /Khối lượng/ }).fill('18');
+  await expect(page.getByText('18 kg · tốt nhất 8 rep')).toBeVisible();
+  await expect(previous).toContainText(original);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(320);
+
+  await page.getByRole('button', { name: /Máy bận\? Đổi sang/ }).click();
+  await expect(previous).toContainText('0 kg × 9');
+  await expect(previous).not.toContainText(original);
+  await expect
+    .poll(() => api.current()?.data.activeSets[0]?.exercise_id)
+    .toBe(fallbackId);
+  await page.reload();
+  await expect(previous).toContainText('0 kg × 9');
+  await page.getByRole('button', { name: 'Về bài gốc' }).click();
+  await expect(previous).toContainText(original);
+});
+
 test('điền lại số buổi trước cho đúng hiệp và bài thay thế', async ({
   page,
   context

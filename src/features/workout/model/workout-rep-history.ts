@@ -5,6 +5,10 @@ import type {
 } from '../../tracker/model/types';
 import { getWorkoutSetExerciseId } from './workout-plans';
 
+export function formatSetPerformance(set: Pick<WorkoutSet, 'weight' | 'reps'>) {
+  return `${set.weight.toLocaleString('vi-VN')} kg × ${set.reps}`;
+}
+
 function* completedSetsOfExercise(
   exerciseId: string,
   owner: string,
