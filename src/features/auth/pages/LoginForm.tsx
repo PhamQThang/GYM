@@ -79,17 +79,12 @@ export function LoginForm({
         </div>
       </div>
       <div>
-        <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3">
-          <label htmlFor="login-password" className="text-sm font-semibold">
-            Mật khẩu
-          </label>
-          <Link
-            to="/forgot-password"
-            className="inline-flex min-h-8 items-center rounded-sm text-sm font-semibold text-primary underline-offset-4 hover:underline"
-          >
-            Quên mật khẩu?
-          </Link>
-        </div>
+        <label
+          htmlFor="login-password"
+          className="mb-1.5 block text-sm font-semibold"
+        >
+          Mật khẩu
+        </label>
         <div className="relative">
           <LockKeyhole
             aria-hidden="true"
@@ -119,6 +114,14 @@ export function LoginForm({
               <Eye aria-hidden="true" className="size-[18px]" />
             )}
           </button>
+        </div>
+        <div className="mt-1 flex justify-end">
+          <Link
+            to="/forgot-password"
+            className="inline-flex min-h-8 items-center rounded-sm text-sm font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            Quên mật khẩu?
+          </Link>
         </div>
       </div>
       <button

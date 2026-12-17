@@ -60,6 +60,23 @@ describe('personal tracker authentication pages', () => {
     expect(loading).not.toContain('<form');
   });
 
+  it('places password entry and visibility before the recovery link', () => {
+    const markup = render(<LoginPage />);
+    const sequence = [
+      'id="login-email"',
+      'id="login-password"',
+      'aria-label="Hiện mật khẩu"',
+      'href="/forgot-password"',
+      'type="submit"'
+    ];
+    let previous = -1;
+    for (const field of sequence) {
+      const index = markup.indexOf(field);
+      expect(index).toBeGreaterThan(previous);
+      previous = index;
+    }
+  });
+
   it('renders all signup fields and a return to login', () => {
     const markup = render(<SignUpPage />);
     expect(markup).toContain('Tạo tài khoản');

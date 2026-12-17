@@ -27,6 +27,11 @@ test('hiển thị form đăng nhập ở chế độ sáng và giữ email khi 
     ),
     'fixture'
   ].join('.');
+  let releaseSignIn!: () => void;
+  const signInGate = new Promise<void>((resolve) => {
+    releaseSignIn = resolve;
+  });
+  let submissions = 0;
   await page.route(
     `${authOrigin}/auth/v1/token?grant_type=password`,
     async (route) => {
@@ -38,6 +43,8 @@ test('hiển thị form đăng nhập ở chế độ sáng và giữ email khi 
       };
       if (route.request().method() === 'OPTIONS')
         return route.fulfill({ status: 204, headers });
+      submissions++;
+      await signInGate;
       if (route.request().postDataJSON().password === 'fixture-valid-password')
         return route.fulfill({
           status: 200,
@@ -79,15 +86,46 @@ test('hiển thị form đăng nhập ở chế độ sáng và giữ email khi 
   ).toBeLessThanOrEqual(320);
 
   await email.fill(emailAddress);
+  await page.keyboard.press('Tab');
+  await expect(password).toBeFocused();
+  await expect(password).not.toHaveCSS('box-shadow', 'none');
+  await page.keyboard.press('Shift+Tab');
+  await expect(email).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(password).toBeFocused();
+  expect(submissions).toBe(0);
+  await page.keyboard.press('Tab');
+  const reveal = page.getByRole('button', { name: 'Hiện mật khẩu' });
+  await expect(reveal).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('link', { name: 'Quên mật khẩu?' })
+  ).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(password).toBeFocused();
   await password.fill('fixture-password');
   await page.getByRole('button', { name: 'Hiện mật khẩu' }).click();
   await expect(password).toHaveAttribute('type', 'text');
   await page.getByRole('button', { name: 'Ẩn mật khẩu' }).click();
   await expect(password).toHaveAttribute('type', 'password');
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  try {
+    await password.press('Enter');
+    await expect.poll(() => submissions).toBe(1);
+    await expect(email).toBeDisabled();
+    await expect(password).toBeDisabled();
+    await expect(reveal).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: 'Đang đăng nhập…' })
+    ).toBeDisabled();
+    await page.keyboard.press('Enter');
+  } finally {
+    releaseSignIn();
+  }
   await expect(page.getByRole('alert')).toHaveText(
     'Email hoặc mật khẩu không đúng.'
   );
+  expect(submissions).toBe(1);
   await expect(email).toHaveValue(emailAddress);
   await expect(
     page.getByRole('link', { name: 'Quên mật khẩu?' })
@@ -103,7 +141,7 @@ test('hiển thị form đăng nhập ở chế độ sáng và giữ email khi 
   });
   try {
     await password.fill('fixture-valid-password');
-    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+    await password.press('Enter');
     await expect(page).toHaveURL('/');
     await expect(
       page.getByRole('status').filter({ hasText: 'Đang mở tracker…' })
