@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronRight } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import { formatVietnamShortDate } from '../../tracker/model/analytics';
 import {
   compareScheduledMeals,
@@ -14,14 +14,13 @@ import {
 } from '../model/meal-planning';
 import { createPersonalMealPrep } from '../model/meal-prep';
 import type { Meal, MealItem, User } from '../../tracker/model/types';
-import MealCard from './MealCard';
+import MealCard, { PendingMealCard } from './MealCard';
 import { WaterLog } from './WaterLog';
 import MealEditor, { type EditMeal } from './MealEditor';
 import MealTemplateEditor from './MealTemplateEditor';
 import {
   buttonStyle,
   inputStyle,
-  mealCardId,
   muted,
   numberLabel,
   primaryButton
@@ -136,6 +135,9 @@ export default function Nutrition({
   function changeTemplateEditor(open: boolean) {
     setEditTemplate(open);
     setDraftDate(open || editor ? selectedDate : null);
+  }
+  function recordMeal(meal: Meal) {
+    run(() => confirmMeal(meal.id));
   }
   function closeMeal(meal: Meal, status: 'SKIPPED' | 'MISSING') {
     run(() => apply({ type: 'close', mealId: meal.id, status }));
@@ -273,10 +275,7 @@ export default function Nutrition({
       )}
 
       {(isPrepared || summary.pendingMeals.length > 0) && (
-        <section
-          aria-labelledby="pending-meals"
-          className="rounded-xl border border-[var(--color-primary)]/35 panel-surface p-3 sm:p-5"
-        >
+        <section aria-labelledby="pending-meals" className="min-w-0 space-y-3">
           <h2 id="pending-meals" className="font-semibold">
             Còn theo kế hoạch
           </h2>
@@ -285,53 +284,17 @@ export default function Nutrition({
               Đã xử lý hết phần đã xếp bữa
             </p>
           ) : (
-            <ul className="mt-2 divide-y divide-[var(--color-border)]">
-              {summary.pendingMeals.map(({ meal, lines }) => {
-                const totals = new Map<
-                  string,
-                  { name: string; units: number }
-                >();
-                for (const { food, units } of lines) {
-                  const existing = totals.get(food.id);
-                  if (existing) existing.units += units;
-                  else totals.set(food.id, { name: food.name, units });
-                }
-                return (
-                  <li key={meal.id} className="pb-3 last:pb-0">
-                    <a
-                      href={'#' + encodeURIComponent(mealCardId(meal.id))}
-                      className="flex min-h-11 flex-wrap items-center gap-x-2 rounded-lg py-2 text-sm font-semibold text-[var(--color-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
-                    >
-                      <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {meal.name}
-                      </span>
-                      <span
-                        className={`text-xs font-normal tabular-nums ${muted}`}
-                      >
-                        {meal.scheduled_time.split(' • ')[0]}
-                      </span>
-                      <ChevronRight
-                        aria-hidden
-                        className="ml-auto size-4 shrink-0"
-                      />
-                    </a>
-                    <ul className="grid gap-x-5 gap-y-1 text-sm sm:grid-cols-2">
-                      {[...totals].map(([id, { name, units }]) => (
-                        <li key={id} className="flex justify-between gap-2">
-                          <span
-                            className={`min-w-0 [overflow-wrap:anywhere] ${muted}`}
-                          >
-                            {name}
-                          </span>
-                          <span className="shrink-0 tabular-nums">
-                            {numberLabel(units / 10)} g
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                );
-              })}
+            <ul className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {summary.pendingMeals.map(({ meal, lines }) => (
+                <PendingMealCard
+                  key={meal.id}
+                  meal={meal}
+                  lines={lines}
+                  isPast={past}
+                  canLog={canLog}
+                  onConfirm={recordMeal}
+                />
+              ))}
             </ul>
           )}
         </section>
@@ -455,7 +418,7 @@ export default function Nutrition({
             isPast={past}
             canLog={canLog}
             onEdit={changeMealEditor}
-            onConfirm={(row) => run(() => confirmMeal(row.id))}
+            onConfirm={recordMeal}
             onClose={closeMeal}
             onRemove={removeItem}
           />

@@ -295,3 +295,32 @@ test('giữ món đang nhập qua nửa đêm đến khi đóng biểu mẫu', a
   await page.getByRole('button', { name: 'Huỷ', exact: true }).click();
   await expect(page.getByLabel('Ngày dinh dưỡng')).toHaveValue('2026-12-10');
 });
+
+test('ghi bữa từ thẻ còn theo kế hoạch rồi tải lại trên điện thoại', async ({
+  context,
+  page
+}) => {
+  const api = await mockTracker(context, { foods });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await openNutrition(page);
+  await page.getByRole('button', { name: 'Dùng meal plan 3 bữa' }).click();
+  const pending = page.getByRole('region', { name: 'Còn theo kế hoạch' });
+  const lunch = pending
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: /Bữa trưa/ }) });
+  await expect(lunch).toContainText('12:30');
+  await expect(lunch).toContainText('Cơm trắng');
+  await expect(lunch).toContainText('500 g');
+  await lunch.getByRole('button', { name: /Ăn đúng kế hoạch/ }).click();
+  await expect.poll(() => api.current()?.data.mealItems.length).toBe(5);
+  await page.reload();
+  await expect(mealCard(page, 'Bữa trưa')).toContainText('Đã ghi');
+  await expect(lunch).toHaveCount(0);
+  await expect(pending.getByRole('link')).toHaveCount(2);
+  const kcal = page.getByRole('row', { name: /^Kcal/ });
+  await expect(kcal.getByRole('cell').first()).toHaveText('1.185,3 kcal');
+  await expect(kcal.getByRole('cell').last()).toHaveText('2.438,6 kcal');
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(320);
+});

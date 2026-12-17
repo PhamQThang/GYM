@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import type { Meal, MealItem } from '../../tracker/model/types';
 import {
   amountMacros,
@@ -203,16 +204,14 @@ export default function MealCard({
           Đã ăn · {macroLine(actualTotals)}
         </p>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-start">
         {!!planned.length && canLog && (
           <>
-            <button
-              type="button"
-              className={primaryButton}
-              onClick={() => onConfirm(meal)}
-            >
-              {isPast ? 'Ghi bù theo kế hoạch' : 'Ăn đúng kế hoạch'}
-            </button>
+            <ConfirmMealButton
+              meal={meal}
+              isPast={isPast}
+              onConfirm={onConfirm}
+            />
             <button
               type="button"
               className={buttonStyle}
@@ -226,13 +225,15 @@ export default function MealCard({
           <>
             <button
               type="button"
-              className={buttonStyle}
+              className={canLog ? buttonStyle : buttonStyle + ' col-span-2'}
               onClick={() => onEdit({ type: 'move', meal })}
             >
               Dời hoặc chia
             </button>
-            <details className="min-w-0">
-              <summary className={`${buttonStyle} cursor-pointer`}>
+            <details className="col-span-2 min-w-0 sm:w-auto">
+              <summary
+                className={`${buttonStyle} w-full cursor-pointer sm:w-auto`}
+              >
                 Tuỳ chọn phần
               </summary>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -257,7 +258,7 @@ export default function MealCard({
         {canLog && (
           <button
             type="button"
-            className={buttonStyle}
+            className={buttonStyle + ' col-span-2'}
             onClick={() => onEdit({ type: 'manual', meal })}
           >
             {planned.length ? 'Ăn thêm hoặc ăn thay' : 'Ghi món đã ăn'}
@@ -265,5 +266,70 @@ export default function MealCard({
         )}
       </div>
     </article>
+  );
+}
+
+type PlannedMealProps = Pick<Props, 'meal' | 'isPast' | 'canLog' | 'onConfirm'>;
+
+function ConfirmMealButton({
+  meal,
+  isPast,
+  onConfirm
+}: Omit<PlannedMealProps, 'canLog'>) {
+  return (
+    <button
+      type="button"
+      className={primaryButton + ' col-span-2 w-full text-center sm:w-auto'}
+      onClick={() => onConfirm(meal)}
+    >
+      {isPast ? 'Ghi bù theo kế hoạch' : 'Ăn đúng kế hoạch'}
+    </button>
+  );
+}
+
+export function PendingMealCard({
+  meal,
+  lines,
+  isPast,
+  canLog,
+  onConfirm
+}: PlannedMealProps & { lines: ReturnType<typeof mealGrams> }) {
+  const totals = new Map<string, { name: string; units: number }>();
+  for (const { food, units } of lines) {
+    const existing = totals.get(food.id);
+    if (existing) existing.units += units;
+    else totals.set(food.id, { name: food.name, units });
+  }
+
+  return (
+    <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-border panel-surface p-3 sm:p-4">
+      <a
+        href={'#' + encodeURIComponent(mealCardId(meal.id))}
+        className="flex min-h-11 items-center gap-2 rounded-lg text-base font-semibold text-primary hover:underline"
+      >
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          {meal.name}
+        </span>
+        <span className="rounded-md bg-card-bg px-2 py-1 text-xs font-medium tabular-nums text-text-main">
+          {meal.scheduled_time.split(' • ')[0]}
+        </span>
+        <ChevronRight aria-hidden className="size-4 shrink-0" />
+      </a>
+      <ul className="flex-1 space-y-2 border-t border-border pt-3 text-sm">
+        {[...totals].map(([id, { name, units }]) => (
+          <li key={id} className="flex justify-between gap-2">
+            <span className="min-w-0 text-text-muted [overflow-wrap:anywhere]">
+              {name}
+            </span>
+            <span className="shrink-0 font-semibold tabular-nums">
+              {numberLabel(units / 10)} g
+            </span>
+          </li>
+        ))}
+      </ul>
+      {canLog && (
+        <ConfirmMealButton meal={meal} isPast={isPast} onConfirm={onConfirm} />
+      )}
+    </li>
   );
 }
